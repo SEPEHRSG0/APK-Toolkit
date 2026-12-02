@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Route Choose Free to a persistent local made_by_sg Guest profile.
 
-Patch revision: free-entry-flow-v3 (rerun build after workflow fix).
+Patch revision: free-entry-flow-v4 (build with full-length APK fingerprint).
 
 No remote session, token, signed entitlement, or protocol credential is created.
 The existing AppGate attestation and protocol-authentication code is preserved.

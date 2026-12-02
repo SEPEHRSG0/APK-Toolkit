@@ -148,7 +148,7 @@ def patch_free_handler(method):
     .line 9
     if-nez p1, :cond_0
 """
-    new = """    .locals 1
+    new = """    .locals 2
 
     .line 1
     invoke-static {p1}, Lcom/mlmvpn/scanner/ui/account/OnboardingScreenKt;->access$OnboardingScreen$lambda$0(Landroidx/compose/runtime/n4;)Lcom/mlmvpn/scanner/account/AcctState;
@@ -172,8 +172,15 @@ def patch_free_handler(method):
     sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
     if-eqz v0, :guest_free_register
     invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isEnabled(Landroid/content/Context;)Z
-    move-result v0
-    if-eqz v0, :guest_free_register
+    move-result v1
+    if-eqz v1, :guest_free_register
+
+    invoke-static {p3}, Lcom/mlmvpn/scanner/ui/account/OnboardingScreenKt;->access$OnboardingScreen$lambda$7(Landroidx/compose/runtime/l2;)Ljava/lang/String;
+    move-result-object v1
+    const-string v0, "free"
+    invoke-static {v1, v0}, Lkotlin/jvm/internal/j;->a(Ljava/lang/Object;Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :guest_free_register
 
     sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
     invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->select(Landroid/content/Context;)V

@@ -108,7 +108,7 @@ jobs:
           grep -q 'guest_ready_continue' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'guest_tier_continue' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
-          ! sed -n '/OnboardingScreen\\$lambda\\$4/,/\\.end method/p' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali | grep -q 'const-string v0, \\"login\\"'
+          ! sed -n '/OnboardingScreen\\$lambda\\$4/,/\\.end method/p' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali | grep -Fq 'const-string v0, "login"'
           grep -q 'legendary' work/project/smali_classes3/com/mlmvpn/scanner/account/Plans.smali
           grep -q 'MLM VPN · made_by_sg' work/project/res/values/strings.xml
           ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt$AppScreen$10$1.smali'

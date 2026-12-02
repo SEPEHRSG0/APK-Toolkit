@@ -122,7 +122,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_mlm_free_guest_entry.py work/project
-          grep -q 'GuestPolicy;->select' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          grep -q 'GuestPolicy;->select' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt$OnboardingScreen$4.smali'
           grep -q 'guest_free_register' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt$OnboardingScreen$4.smali'
           grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali
           grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/GuestPolicy.smali

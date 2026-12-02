@@ -77,8 +77,8 @@ jobs:
           echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/apktool/apktool" --version
-          zipalign -h >/dev/null 2>&1 || true
-          apksigner version
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -h >/dev/null 2>&1 || true
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
 
       - name: Decode original APK
         shell: bash

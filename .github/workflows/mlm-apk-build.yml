@@ -7,6 +7,7 @@ on:
     paths:
       - "scripts/patch_mlm_guest.py"
       - "scripts/patch_mlm_followup.py"
+      - "scripts/patch_mlm_free_guest_entry.py"
       - ".github/workflows/mlm-apk-build.yml"
 
 permissions:
@@ -113,6 +114,17 @@ jobs:
           ! grep -q 'UpdateChecker;->' 'work/project/smali_classes3/com/mlmvpn/scanner/MyVpnService$onCreate$2$1.smali'
           cat work/project/MADE-BY-SG-FOLLOWUP.md
 
+
+      - name: Route Choose Free into local made_by_sg Guest
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_mlm_free_guest_entry.py work/project
+          grep -q 'GuestPolicy;->select' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt\$OnboardingScreen\$4.smali
+          grep -q 'guest_done' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt\$OnboardingScreen\$4.smali
+          grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali
+          cat work/project/MADE-BY-SG-FREE-GUEST-ENTRY.md
+
       - name: Rebuild APK
         shell: bash
         run: |
@@ -197,6 +209,7 @@ jobs:
             echo "- Version: 1.2.52 (88)"
             echo "- Local UI profile: made_by_sg (no remote session or protocol credentials fabricated)"
             echo "- Local Guest feature tier: 5 (Legendary)"
+            echo "- Choose Free with no server session: selects local made_by_sg Guest and closes onboarding without calling account API"
             echo "- Automatic app-version polls: disabled at startup, foreground, background sweep and VPN-connected callback"
             echo "- Stale AppLock UPDATE state: cleared; ROOTED lock behavior retained"
             echo "- Manual app update UI: preserved"
@@ -215,7 +228,7 @@ jobs:
       - name: Upload signed APK, signing identity and decoded source
         uses: actions/upload-artifact@v4
         with:
-          name: mlm-vpn-1.2.52-made-by-sg-followup-build
+          name: mlm-vpn-1.2.52-made-by-sg-free-guest-build
           path: output/
           if-no-files-found: error
           compression-level: 1

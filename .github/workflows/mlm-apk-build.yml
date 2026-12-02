@@ -60,7 +60,7 @@ jobs:
           fi
           ORIGINAL="${APKS[0]}"
           ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
-          EXPECTED="a1e8ab311fab3199d0a9818e1569a0636e8567c405c90c6069a1013d7"
+          EXPECTED="a1e8ab311fab3199c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Original APK SHA-256 mismatch: $ACTUAL" >&2
             exit 1

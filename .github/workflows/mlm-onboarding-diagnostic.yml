@@ -1,0 +1,101 @@
+name: MLM VPN onboarding flow diagnostic
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mlm-onboarding-diagnostic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Get source APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir input
+          gh release download mlm-original-1.2.52 --pattern '*.apk' --dir input
+          APK="$(find input -type f -iname '*.apk' | head -1)"
+          echo "APK=$APK" >> "$GITHUB_ENV"
+          echo "SHA256=$(sha256sum "$APK" | cut -d' ' -f1)"
+      - name: Install APKTool
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y jq
+          URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          mkdir -p "$RUNNER_TEMP/apktool"
+          curl -fL "$URL" -o "$RUNNER_TEMP/apktool/apktool.jar"
+          printf '#!/bin/sh\nexec java -jar "%s/apktool.jar" "$@"\n' "$RUNNER_TEMP/apktool" > "$RUNNER_TEMP/apktool/apktool"
+          chmod +x "$RUNNER_TEMP/apktool/apktool"
+          echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
+      - name: Decode and dump onboarding flow
+        run: |
+          set -euo pipefail
+          apktool d -f "$APK" -o decoded
+          mkdir -p diagnostic
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path("decoded")
+          files=[
+            root/"smali_classes3/com/mlmvpn/scanner/ui/account/PlanPickerKt.smali",
+            root/"smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali",
+            root/"smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt.smali",
+            root/"smali_classes3/com/mlmvpn/scanner/account/Account.smali",
+            root/"smali_classes3/com/mlmvpn/scanner/account/AcctState.smali",
+          ]
+          out=[]
+          for p in files:
+            if not p.exists():
+              out.append(f"\n## MISSING: {p}\n")
+              continue
+            s=p.read_text(errors="replace")
+            out.append(f"\n## FILE: {p}\n")
+            if p.name=="PlanPickerKt.smali":
+              for m in re.finditer(r"(?m)^\.method .*",s):
+                a=m.start(); b=s.find(".end method",a)
+                if b<0: continue
+                method=s[a:b+11]
+                if any(k in method.lower() for k in ("free","choose","register","login","session","onboarding")):
+                  out.append(method+"\n")
+            elif p.name=="OnboardingScreenKt.smali":
+              for m in re.finditer(r"(?m)^\.method .*",s):
+                a=m.start(); b=s.find(".end method",a)
+                if b<0: continue
+                method=s[a:b+11]
+                if any(k in method.lower() for k in ("onboardingscreen","lambda")) and any(k in method for k in ('"login"','"register"','"plans"','"home"','"main"','"free"','"welcome"')):
+                  out.append(method+"\n")
+            elif p.name=="AppScreenKt.smali":
+              for m in re.finditer(r"(?m)^\.method .*",s):
+                a=m.start(); b=s.find(".end method",a)
+                if b<0: continue
+                method=s[a:b+11]
+                if "OnboardingScreen" in method or "Account;->ready" in method:
+                  out.append(method+"\n")
+            else:
+              out.append(s)
+          Path("diagnostic/onboarding-flow.txt").write_text("\n".join(out))
+          print(Path("diagnostic/onboarding-flow.txt").read_text()[:60000])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mlm-onboarding-flow-diagnostic
+          path: diagnostic/onboarding-flow.txt
+          retention-days: 7

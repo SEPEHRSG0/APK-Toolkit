@@ -1,0 +1,201 @@
+name: MLM VPN 1.2.52 - Build Guest Legendary APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/patch_mlm_guest.py"
+      - ".github/workflows/mlm-apk-build.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlm-apk-guest-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout SHA-256 repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Download original APK and verify fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input output work
+          gh release download mlm-original-1.2.52 --pattern '*.apk' --dir input
+          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print | sort)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one original APK, found ${#APKS[@]}" >&2
+            exit 1
+          fi
+          ORIGINAL="${APKS[0]}"
+          ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
+          EXPECTED="a1e8ab311fab319c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Original APK SHA-256 mismatch: $ACTUAL" >&2
+            exit 1
+          fi
+          echo "ORIGINAL_APK=$ORIGINAL" >> "$GITHUB_ENV"
+          echo "$ACTUAL  $ORIGINAL" | tee output/original.sha256
+
+      - name: Install APKTool
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq unzip zip
+          mkdir -p "$RUNNER_TEMP/apktool"
+          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          test -n "$APKTOOL_URL" && test "$APKTOOL_URL" != "null"
+          curl -fL "$APKTOOL_URL" -o "$RUNNER_TEMP/apktool/apktool.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool/apktool"
+          chmod +x "$RUNNER_TEMP/apktool/apktool"
+          echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/apktool/apktool" --version
+          zipalign -h >/dev/null 2>&1 || true
+          apksigner version
+
+      - name: Decode original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$ORIGINAL_APK" -o work/project
+          test -s work/project/AndroidManifest.xml
+          test -d work/project/smali_classes3/com/mlmvpn/scanner/account
+          echo "Decoded Smali files: $(find work/project -type f -name '*.smali' | wc -l)"
+
+      - name: Apply local Guest and Legendary patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_mlm_guest.py work/project
+          grep -q 'GuestPolicy;->enable' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          grep -q 'const/4 v0, 0x5' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          grep -q 'Legendary' work/project/res/values/strings.xml
+          test -s work/project/smali_classes3/com/mlmvpn/scanner/account/GuestPolicy.smali
+          cat work/project/GUEST-LEGENDARY-PATCH.md
+
+      - name: Rebuild APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool b work/project -o output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk
+          test -s output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk
+          ls -lh output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk
+
+      - name: Generate development signing key and sign
+        shell: bash
+        run: |
+          set -euo pipefail
+          STOREPASS="$(openssl rand -hex 24)"
+          KEYPASS="$(openssl rand -hex 24)"
+          echo "::add-mask::$STOREPASS"
+          echo "::add-mask::$KEYPASS"
+          echo "MLM_STOREPASS=$STOREPASS" >> "$GITHUB_ENV"
+          echo "MLM_KEYPASS=$KEYPASS" >> "$GITHUB_ENV"
+          keytool -genkeypair -v \
+            -keystore output/mlm-vpn-development.keystore \
+            -alias mlm-dev \
+            -keyalg RSA -keysize 4096 -validity 10000 \
+            -dname "CN=MLM VPN Development Build, O=APK Toolkit, C=US" \
+            -storepass "$STOREPASS" -keypass "$KEYPASS"
+          zipalign -p -f 4 \
+            output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk \
+            output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
+          apksigner sign \
+            --ks output/mlm-vpn-development.keystore \
+            --ks-key-alias mlm-dev \
+            --ks-pass "pass:$STOREPASS" \
+            --key-pass "pass:$KEYPASS" \
+            --out output/MLM-VPN-1.2.52-GUEST-LEGENDARY.apk \
+            output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
+          cat > output/SIGNING-KEY-INFO.txt <<EOF
+          Development signing identity
+          Keystore: mlm-vpn-development.keystore
+          Alias: mlm-dev
+          Store password: $STOREPASS
+          Key password: $KEYPASS
+
+          Keep this keystore and both passwords private. They are required to sign future updates with the same development identity.
+          This development key is different from the original publisher key.
+          EOF
+          rm -f output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
+
+      - name: Verify signature, alignment, package and native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="output/MLM-VPN-1.2.52-GUEST-LEGENDARY.apk"
+          zipalign -c -v 4 "$APK"
+          apksigner verify --verbose --print-certs "$APK" | tee output/SIGNATURE-VERIFICATION.txt
+          aapt dump badging "$APK" | head -n 3 | tee output/APK-METADATA.txt
+          grep -q "package: name='com.mlmvpn.scanner'" output/APK-METADATA.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^lib/.+\.so$' | sort > work/original-native.txt
+          unzip -Z1 "$APK" | grep -E '^lib/.+\.so$' | sort > work/rebuilt-native.txt
+          diff -u work/original-native.txt work/rebuilt-native.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^classes([0-9]+)?\.dex$' | sort > work/original-dex.txt
+          unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?\.dex$' | sort > work/rebuilt-dex.txt
+          diff -u work/original-dex.txt work/rebuilt-dex.txt
+          sha256sum "$APK" | tee output/guest-legendary.sha256
+          echo "Native library entries preserved: $(wc -l < work/rebuilt-native.txt)"
+          echo "DEX entries preserved: $(wc -l < work/rebuilt-dex.txt)"
+
+      - name: Package decoded source and build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd work && zip -qr -1 ../output/MLM-VPN-1.2.52-GUEST-LEGENDARY-SOURCE.zip project)
+          {
+            echo "# MLM VPN 1.2.52 - Guest / Legendary development build"
+            echo
+            echo "- Original SHA-256: $(awk '{print $1}' output/original.sha256)"
+            echo "- Output APK SHA-256: $(awk '{print $1}' output/guest-legendary.sha256)"
+            echo "- Package: com.mlmvpn.scanner"
+            echo "- Version: 1.2.52 (88)"
+            echo "- Guest state: persistent local SharedPreferences"
+            echo "- Guest feature tier: 5 (Legendary)"
+            echo "- Startup app update prompt: disabled"
+            echo "- Manual app update UI: preserved"
+            echo "- VPN engine update code: preserved"
+            echo "- Native libraries and DEX entry names: compared against original and unchanged"
+            echo "- Ed25519 entitlement verification and protocol authentication: not modified"
+            echo
+            echo "The APK was rebuilt, zipaligned and signature-verified. No emulator/device runtime test was run by this workflow."
+            echo
+            echo "A different development certificate was generated. Uninstall an existing app signed with the original publisher key before installing this APK. Keep the keystore and passwords for future updates."
+          } > output/BUILD-REPORT.md
+          rm -f output/original.sha256
+
+      - name: Upload signed APK, signing identity and decoded source
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.52-guest-legendary-build
+          path: output/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30

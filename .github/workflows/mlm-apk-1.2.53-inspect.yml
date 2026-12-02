@@ -1,0 +1,159 @@
+name: MLM VPN 1.2.53 - Fresh Decode and Architecture Audit
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag containing the original 1.2.53 APK"
+        required: false
+        default: "mlm-original-1.2.53"
+        type: string
+  push:
+    branches:
+      - mlm-1.2.53-work
+    paths:
+      - ".github/workflows/mlm-apk-1.2.53-inspect.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlm-apk-1.2.53-inspect
+  cancel-in-progress: false
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout 1.2.53 work branch
+        uses: actions/checkout@v7
+        with:
+          ref: mlm-1.2.53-work
+          fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Download exact 1.2.53 Release asset and verify digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG_INPUT:-mlm-original-1.2.53}"
+          mkdir -p input output
+          gh release download "$TAG" --repo SEPEHRSG0/APK-Toolkit --pattern 'MLM12.2.53.apk' --dir input
+          APK="input/MLM12.2.53.apk"
+          test -s "$APK"
+          ACTUAL="$(sha256sum "$APK" | awk '{print $1}')"
+          EXPECTED="d1a1ad40d8118738486087a4c78a64bd4ac43931259c1ba4a925e05d2efc147a"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "1.2.53 APK SHA-256 mismatch: $ACTUAL" >&2
+            exit 1
+          fi
+          echo "$ACTUAL  $APK" | tee output/original.sha256
+          echo "ORIGINAL_APK=$APK" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Install APKTool and JADX
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq unzip zip
+          mkdir -p "$RUNNER_TEMP/android-tools"
+          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-.*[.]zip$"))][0].browser_download_url')"
+          test -n "$APKTOOL_URL" && test "$APKTOOL_URL" != "null"
+          test -n "$JADX_URL" && test "$JADX_URL" != "null"
+          curl -fL "$APKTOOL_URL" -o "$RUNNER_TEMP/android-tools/apktool.jar"
+          curl -fL "$JADX_URL" -o "$RUNNER_TEMP/android-tools/jadx.zip"
+          unzip -q "$RUNNER_TEMP/android-tools/jadx.zip" -d "$RUNNER_TEMP/android-tools/jadx"
+          cat > "$RUNNER_TEMP/android-tools/apktool" <<'SH'
+          #!/usr/bin/env bash
+          exec java -jar "$RUNNER_TEMP/android-tools/apktool.jar" "$@"
+          SH
+          chmod +x "$RUNNER_TEMP/android-tools/apktool"
+          echo "$RUNNER_TEMP/android-tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/android-tools/apktool" --version
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" version
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
+
+      - name: Decode APK with APKTool
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$ORIGINAL_APK" -o output/apktool-project
+          test -s output/apktool-project/AndroidManifest.xml
+          find output/apktool-project -type f -name '*.smali' | wc -l > output/smali-file-count.txt
+          find output/apktool-project/smali* -maxdepth 1 -type d -print | sort > output/dex-roots.txt
+
+      - name: Extract package metadata, DEX, native and signing inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$ORIGINAL_APK"
+          aapt dump badging "$APK" > output/APK-METADATA.txt
+          apksigner verify --verbose --print-certs "$APK" > output/ORIGINAL-SIGNATURE.txt
+          unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > output/DEX-FILES.txt
+          unzip -Z1 "$APK" | grep -E '^lib/.+[.]so$' | sort > output/NATIVE-LIBRARIES.txt
+          unzip -Z1 "$APK" | grep -E '^assets/' | sort > output/ASSETS.txt || true
+          unzip -Z1 "$APK" | grep -E '^res/' | sort > output/RESOURCE-FILES.txt || true
+          {
+            echo "# MLM VPN fresh audit — 1.2.53"
+            echo
+            echo "- Release tag: $RELEASE_TAG"
+            echo "- Original SHA-256: $(awk '{print $1}' output/original.sha256)"
+            echo "- APK bytes: $(stat -c '%s' "$APK")"
+            echo "- DEX count: $(wc -l < output/DEX-FILES.txt)"
+            echo "- Native library count: $(wc -l < output/NATIVE-LIBRARIES.txt)"
+            echo "- Asset entries: $(wc -l < output/ASSETS.txt)"
+            echo "- Resource entries: $(wc -l < output/RESOURCE-FILES.txt)"
+            echo "- Decompiled Smali files: $(cat output/smali-file-count.txt)"
+            echo
+            echo "## Package and version"
+            grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:)" output/APK-METADATA.txt || true
+            echo
+            echo "## DEX files"
+            cat output/DEX-FILES.txt
+            echo
+            echo "## Native libraries"
+            cat output/NATIVE-LIBRARIES.txt
+            echo
+            echo "## Original signer"
+            cat output/ORIGINAL-SIGNATURE.txt
+          } > output/DECODE-REPORT.md
+
+      - name: Decompile DEX with JADX
+        shell: bash
+        run: |
+          set -euo pipefail
+          JADX_BIN="$(find "$RUNNER_TEMP/android-tools/jadx" -type f -name jadx -print -quit)"
+          test -n "$JADX_BIN"
+          chmod +x "$JADX_BIN"
+          "$JADX_BIN" --show-bad-code -d output/jadx-project "$ORIGINAL_APK"
+          test -d output/jadx-project/sources
+          find output/jadx-project/sources -type f \( -name '*.java' -o -name '*.kt' \) | wc -l > output/jadx-source-count.txt
+          grep -RniE 'class Account|class PlanGate|class PlanWatch|class UpdateChecker|class MainActivity|class MlmApp|legendary|diamond|guest|AppGate|AppLock|ReleaseChannel|protocol|wireguard|openvpn|xray|v2ray|hysteria|naive|trojan|shadowsocks' output/jadx-project/sources/com/mlmvpn/scanner > output/target-symbols.txt || true
+
+      - name: Upload decoded 1.2.53 source and audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.53-original-decoded-audit
+          path: output/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30

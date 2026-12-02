@@ -63,7 +63,7 @@ jobs:
           printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool/apktool"
           chmod +x "$RUNNER_TEMP/apktool/apktool"
           echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
-          apktool --version
+          "$RUNNER_TEMP/apktool/apktool" --version
 
       - name: Decode APK into Smali and resources
         shell: bash

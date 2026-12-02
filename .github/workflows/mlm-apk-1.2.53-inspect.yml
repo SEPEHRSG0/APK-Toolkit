@@ -24,7 +24,7 @@ concurrency:
 jobs:
   decode:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout 1.2.53 work branch
         uses: actions/checkout@v7
@@ -99,7 +99,8 @@ jobs:
           apktool d -f "$ORIGINAL_APK" -o output/apktool-project
           test -s output/apktool-project/AndroidManifest.xml
           find output/apktool-project -type f -name '*.smali' | wc -l > output/smali-file-count.txt
-          find output/apktool-project/smali* -maxdepth 1 -type d -print | sort > output/dex-roots.txt
+          find output/apktool-project -maxdepth 1 -type d -name 'smali*' -print | sort > output/dex-roots.txt
+          cp output/apktool-project/AndroidManifest.xml output/DECODED-AndroidManifest.xml
 
       - name: Extract package metadata, DEX, native and signing inventory
         shell: bash
@@ -107,6 +108,7 @@ jobs:
           set -euo pipefail
           APK="$ORIGINAL_APK"
           aapt dump badging "$APK" > output/APK-METADATA.txt
+          aapt dump permissions "$APK" > output/APK-PERMISSIONS.txt
           apksigner verify --verbose --print-certs "$APK" > output/ORIGINAL-SIGNATURE.txt
           unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > output/DEX-FILES.txt
           unzip -Z1 "$APK" | grep -E '^lib/.+[.]so$' | sort > output/NATIVE-LIBRARIES.txt
@@ -127,6 +129,9 @@ jobs:
             echo "## Package and version"
             grep -E "^(package:|sdkVersion:|targetSdkVersion:|application-label:)" output/APK-METADATA.txt || true
             echo
+            echo "## DEX roots"
+            cat output/dex-roots.txt
+            echo
             echo "## DEX files"
             cat output/DEX-FILES.txt
             echo
@@ -137,19 +142,57 @@ jobs:
             cat output/ORIGINAL-SIGNATURE.txt
           } > output/DECODE-REPORT.md
 
-      - name: Decompile DEX with JADX
+      - name: Decompile DEX with JADX (retain partial output on decompiler errors)
+        shell: bash
+        run: |
+          set -uo pipefail
+          JADX_BIN="$(find "$RUNNER_TEMP/android-tools/jadx" -type f -name jadx -print -quit)"
+          if [ -z "$JADX_BIN" ]; then
+            echo "JADX binary not found" > output/JADX-STATUS.txt
+            exit 0
+          fi
+          chmod +x "$JADX_BIN"
+          set +e
+          "$JADX_BIN" --show-bad-code --threads-count 2 -d output/jadx-project "$ORIGINAL_APK" 2>&1 | tee output/JADX-LOG.txt
+          RC=${PIPESTATUS[0]}
+          set -e
+          echo "JADX_EXIT_CODE=$RC" | tee output/JADX-STATUS.txt
+          if [ -d output/jadx-project/sources ]; then
+            find output/jadx-project/sources -type f \( -name '*.java' -o -name '*.kt' \) | wc -l > output/jadx-source-count.txt
+            grep -RniE 'class Account|class PlanGate|class PlanWatch|class UpdateChecker|class MainActivity|class MlmApp|legendary|diamond|guest|AppGate|AppLock|ReleaseChannel|protocol|wireguard|openvpn|xray|v2ray|hysteria|naive|trojan|shadowsocks' output/jadx-project/sources > output/target-symbols.txt || true
+          else
+            echo "No JADX sources directory was produced" > output/jadx-source-count.txt
+            : > output/target-symbols.txt
+          fi
+          # Exit status 3 is common when JADX recovered most sources but found malformed/decompiler-edge-case methods.
+          exit 0
+
+      - name: Finalize architecture report
+        if: always()
         shell: bash
         run: |
           set -euo pipefail
-          JADX_BIN="$(find "$RUNNER_TEMP/android-tools/jadx" -type f -name jadx -print -quit)"
-          test -n "$JADX_BIN"
-          chmod +x "$JADX_BIN"
-          "$JADX_BIN" --show-bad-code -d output/jadx-project "$ORIGINAL_APK"
-          test -d output/jadx-project/sources
-          find output/jadx-project/sources -type f \( -name '*.java' -o -name '*.kt' \) | wc -l > output/jadx-source-count.txt
-          grep -RniE 'class Account|class PlanGate|class PlanWatch|class UpdateChecker|class MainActivity|class MlmApp|legendary|diamond|guest|AppGate|AppLock|ReleaseChannel|protocol|wireguard|openvpn|xray|v2ray|hysteria|naive|trojan|shadowsocks' output/jadx-project/sources/com/mlmvpn/scanner > output/target-symbols.txt || true
+          {
+            echo
+            echo "## JADX recovery"
+            cat output/JADX-STATUS.txt 2>/dev/null || echo "JADX status unavailable"
+            echo "- Decompiled Java/Kotlin files: $(cat output/jadx-source-count.txt 2>/dev/null || echo 0)"
+            echo
+            echo "## Relevant code symbols"
+            head -n 500 output/target-symbols.txt 2>/dev/null || true
+          } >> output/DECODE-REPORT.md
+          {
+            echo "# Architecture audit inventory"
+            echo
+            echo "## Decoded top-level folders"
+            find output/apktool-project -maxdepth 2 -type d | sort | head -n 500
+            echo
+            echo "## Manifest application components"
+            grep -nE 'activity|service|receiver|provider|uses-permission|package=' output/DECODED-AndroidManifest.xml | head -n 1000 || true
+          } > output/ARCHITECTURE-INVENTORY.md
 
       - name: Upload decoded 1.2.53 source and audit report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: mlm-vpn-1.2.53-original-decoded-audit

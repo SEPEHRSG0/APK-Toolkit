@@ -8,6 +8,7 @@ on:
       - mlm-1.2.53-guest-legendary-work
     paths:
       - "scripts/patch_mlm_guest_legendary_1_2_53.py"
+      - "scripts/patch_mlm_guest_all_cores_1_2_53.py"
       - ".github/workflows/mlm-apk-1.2.53-guest-legendary.yml"
 
 permissions:
@@ -103,6 +104,8 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_mlm_guest_legendary_1_2_53.py work/project
           python3 scripts/restore_mlm_1_2_53_signin_route.py work/project
+          python3 scripts/patch_mlm_guest_all_cores_1_2_53.py work/project
+          grep -q 'guest_all_cores_legendary' work/project/smali_classes3/com/mlmvpn/scanner/account/Plans.smali
           grep -q 'made_by_sg_profile_done' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'GuestPolicy;->enable' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'guest_ready_continue' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
@@ -216,6 +219,8 @@ jobs:
             echo "- Version: 1.2.53 (89)"
             echo "- Local Guest profile: made_by_sg"
             echo "- Guest plan: Legendary tier 5 in local Account.ready()/tier() path"
+            echo "- Local Guest feature gates: Plans.developing() allows all implemented catalog features; AI, Game, Jumping, Argo, Mami, Cotten DNS and Dedicated callsites verified"
+            echo "- PlanWatch uses the shared PlanGate verdict for active tunnel enforcement"
             echo "- Diamond removed from selectable plan IDs; Legendary is selected by default"
             echo "- Guest mode skips Account refresh/onForeground catalogue refresh"
             echo "- App APK-version checks suppressed at startup, AppGate foreground poll, StoreManager sweep and VPN-connected callback"

@@ -153,7 +153,8 @@ jobs:
           APK="output/MLM-VPN-1.2.52-GUEST-LEGENDARY.apk"
           zipalign -c -v 4 "$APK"
           apksigner verify --verbose --print-certs "$APK" | tee output/SIGNATURE-VERIFICATION.txt
-          aapt dump badging "$APK" | head -n 3 | tee output/APK-METADATA.txt
+          aapt dump badging "$APK" > output/APK-METADATA.txt
+          sed -n "1,3p" output/APK-METADATA.txt
           grep -q "package: name='com.mlmvpn.scanner'" output/APK-METADATA.txt
           unzip -Z1 "$ORIGINAL_APK" | grep -E '^lib/.+\.so$' | sort > work/original-native.txt
           unzip -Z1 "$APK" | grep -E '^lib/.+\.so$' | sort > work/rebuilt-native.txt

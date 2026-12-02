@@ -2,33 +2,45 @@
 
 This repository is scoped to the supplied `com.mlmvpn.scanner` APK only.
 
+## Developer-authorized distribution policy
+
+The developer has confirmed this is their application and authorized a free distribution build for Iranian users affected by restricted connectivity. The target behavior is:
+
+- start directly in a persistent local Guest session; do not show the account login screen on the Guest path;
+- grant the app's own Legendary feature tier as the free tier in this distribution build;
+- keep the app independent of the remote account/auth server for Guest startup and local feature entitlement;
+- preserve protocol-specific credentials and protocol authentication;
+- preserve every VPN service, engine, native library, DNS/routing path, config download, and engine update;
+- disable only the blocking automatic account/store application-update check at startup; preserve manual app updates where present.
+
+This is the developer's product policy for this build, not a request to create or alter a remote subscription record.
+
 ## Current pipeline
 
-The workflow `.github/workflows/mlm-apk-inspect.yml` runs on GitHub Actions when an APK is pushed to `input/`. It installs APKTool and JADX on the hosted runner, then uploads:
-- APKTool decoded project (including decoded manifest, resources and Smali);
+The workflow `.github/workflows/mlm-apk-inspect.yml` runs on GitHub Actions when the original APK is published as a Release asset (or pushed to `input/*.apk`). It installs APKTool and JADX on the hosted runner, then uploads:
+- APKTool decoded project (decoded manifest, resources and Smali);
 - JADX decompiled source view;
 - DEX/Native inventory and SHA-256 report.
 
 ## Start the decode
 
-1. Open `input/` in this repository.
-2. Upload the original file as `MLM-VPN-1.2.52.apk`.
-3. Open **Actions → MLM VPN 1.2.52 - Decode and inspect**.
-4. Download the `mlm-vpn-1.2.52-decoded-source` artifact after the run completes.
+Recommended for the 85.8 MB APK:
 
-The uploaded APK must have the SHA-256 recorded in `analysis/MLM-VPN-1.2.52-initial-audit.md`:
+1. Open [Draft a new release](https://github.com/SEPEHRSG0/APK-Toolkit/releases/new).
+2. Set tag to `mlm-original-1.2.52`, title to `MLM VPN 1.2.52 original APK`.
+3. Attach `mlmvpn-1.2.52-universal-release (1).apk` and publish the Release.
+4. The workflow starts automatically.
+5. Download the `mlm-vpn-1.2.52-decoded-source` artifact and attach it back to this conversation for the targeted patch stage.
+
+The APK must have this SHA-256:
 `a1e8ab311fab319c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7`.
 
-## Intended developer build policy
+## Patch and validation requirements
 
-The requested distribution build is intended to:
-- start in a persistent local Guest session without showing the account login UI;
-- offer the Legendary tier as the free tier for this distribution build;
-- preserve protocol-specific credentials, VPN services, native libraries and all engine update/configuration paths;
-- disable only the app-store/account update prompt that blocks startup, while preserving manual app updates where they exist.
+The exact startup and entitlement call sites must be confirmed from decoded Smali before modifying them. The patch must not delete account/protocol packages or change protocol-specific credential validation. A change to the app's own Guest/plan policy should be isolated to application-level account and feature-gating code.
 
-This is an implementation target, not a claim that those APK changes have been applied. The exact classes and control flow must be confirmed from the decoded source before patching.
+The final build is only considered complete after rebuild, zipalign, APK signing, `apksigner verify`, manifest/DEX/native-library comparison, and device/emulator launch tests. No passing result is claimed before those checks are run.
 
 ## Signing
 
-A new development signing key can sign the rebuilt APK. It will not be update-compatible with an APK signed by the original publisher key. Store keystores and passwords as GitHub Actions secrets; never commit them to the repository.
+A new development signing key can sign the rebuilt APK. It will not be update-compatible with an APK signed by the original publisher key. The developer selected a new key, so the rebuilt APK is expected to require uninstalling an existing differently-signed installation before the first install. Store keystores and passwords as GitHub Actions secrets; never commit them to the repository.

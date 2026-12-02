@@ -57,7 +57,7 @@ jobs:
           fi
           ORIGINAL="${APKS[0]}"
           ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
-          EXPECTED="a1e8ab311fab319c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7"
+          EXPECTED="a1e8ab311fab3199d0a9818e1569a0636e8567c405c90c6069a1013d7"
           if [ "$ACTUAL" != "$EXPECTED" ]; then
             echo "Original APK SHA-256 mismatch: $ACTUAL" >&2
             exit 1
@@ -114,15 +114,15 @@ jobs:
           ! grep -q 'UpdateChecker;->' 'work/project/smali_classes3/com/mlmvpn/scanner/MyVpnService$onCreate$2$1.smali'
           cat work/project/MADE-BY-SG-FOLLOWUP.md
 
-
       - name: Route Choose Free into local made_by_sg Guest
         shell: bash
         run: |
           set -euo pipefail
           python3 scripts/patch_mlm_free_guest_entry.py work/project
-          grep -q 'GuestPolicy;->select' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt\$OnboardingScreen\$4.smali
-          grep -q 'guest_done' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt\$OnboardingScreen\$4.smali
+          grep -q 'GuestPolicy;->select' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          grep -q 'guest_free_register' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt$OnboardingScreen$4.smali'
           grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali
+          grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/GuestPolicy.smali
           cat work/project/MADE-BY-SG-FREE-GUEST-ENTRY.md
 
       - name: Rebuild APK
@@ -209,7 +209,8 @@ jobs:
             echo "- Version: 1.2.52 (88)"
             echo "- Local UI profile: made_by_sg (no remote session or protocol credentials fabricated)"
             echo "- Local Guest feature tier: 5 (Legendary)"
-            echo "- Choose Free with no server session: selects local made_by_sg Guest and closes onboarding without calling account API"
+            echo "- Choose Free: routes to local Guest without a server-side Account API call"
+            echo "- Onboarding: hidden after local Free Guest selection"
             echo "- Automatic app-version polls: disabled at startup, foreground, background sweep and VPN-connected callback"
             echo "- Stale AppLock UPDATE state: cleared; ROOTED lock behavior retained"
             echo "- Manual app update UI: preserved"
@@ -220,15 +221,13 @@ jobs:
             echo "The APK was rebuilt, zipaligned and signed with the same development key as the previous Guest/Legendary build. No emulator/device runtime test was run by this workflow."
             echo
             echo "For private remote services, the development signer must be allowlisted by the AppGate service. Remote app-integrity detection has not been bypassed."
-            echo
-            echo "A different development certificate was generated. Uninstall an existing app signed with the original publisher key before installing this APK. Keep the keystore and passwords for future updates."
           } > output/BUILD-REPORT.md
           rm -f output/original.sha256
 
       - name: Upload signed APK, signing identity and decoded source
         uses: actions/upload-artifact@v4
         with:
-          name: mlm-vpn-1.2.52-made-by-sg-free-guest-build
+          name: mlm-vpn-1.2.52-free-guest-made-by-sg-build
           path: output/
           if-no-files-found: error
           compression-level: 1

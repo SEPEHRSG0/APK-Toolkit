@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Route Choose Free to a persistent local made_by_sg Guest profile.
+"""Crash-safe Choose Free local Guest routing for MLM VPN 1.2.52.
 
-Patch revision: free-entry-flow-v4 (build with full-length APK fingerprint).
-
-No remote session, token, signed entitlement, or protocol credential is created.
-The existing AppGate attestation and protocol-authentication code is preserved.
+Never return early from a Compose composable. AppScreen conditionally omits the
+onboarding child and still closes its Compose group. No remote session/token or
+protocol credential is created.
 """
 from pathlib import Path
 import sys
@@ -14,17 +13,18 @@ BASE = ROOT / "smali_classes3/com/mlmvpn/scanner"
 ACCOUNT = BASE / "account/Account.smali"
 POLICY = BASE / "account/GuestPolicy.smali"
 CTA = BASE / "ui/account/OnboardingScreenKt$OnboardingScreen$4.smali"
+APP_SCREEN = BASE / "ui/AppScreenKt.smali"
 ONBOARDING = BASE / "ui/account/OnboardingScreenKt.smali"
 
-for item in (ACCOUNT, POLICY, CTA, ONBOARDING):
+for item in (ACCOUNT, POLICY, CTA, APP_SCREEN, ONBOARDING):
     if not item.is_file():
         raise SystemExit(f"Required decoded source file not found: {item}")
 
 
 def once(text, old, new, label):
-    count = text.count(old)
-    if count != 1:
-        raise RuntimeError(f"{label}: expected exactly one match, found {count}")
+    n = text.count(old)
+    if n != 1:
+        raise RuntimeError(f"{label}: expected exactly one match, found {n}")
     return text.replace(old, new, 1)
 
 
@@ -44,7 +44,7 @@ def edit_method(path, signature, transform, label):
     path.write_text(text[:start] + new + text[end:], encoding="utf-8")
 
 
-# Store explicit Free selection independently of Guest availability.
+# Store explicit local Guest selection; this does not create a backend session.
 policy = POLICY.read_text(encoding="utf-8")
 if "method public static select(" not in policy:
     policy += r"""
@@ -98,9 +98,7 @@ if "method public static isSelected(" not in policy:
 POLICY.write_text(policy, encoding="utf-8")
 
 
-# This is the actual Choose Free handler: with no Session it previously pushed
-# the user to Register. An enabled local Guest now records selection and updates
-# Compose state; no Account API or remote login method is called.
+# Intercept the actual Choose Free handler before its normal register branch.
 def patch_free_handler(method):
     old = """    .locals 0
 
@@ -168,6 +166,8 @@ def patch_free_handler(method):
 
     :guest_free_register
 """
+    if "GuestPolicy;->select" in method:
+        raise RuntimeError("Choose Free handler is already patched")
     return once(method, old, new, "Choose Free session/register branch")
 
 
@@ -175,53 +175,59 @@ edit_method(
     CTA,
     ".method private static final invoke$lambda$34$lambda$33$lambda$8$lambda$7(Lkotlinx/coroutines/i0;Landroidx/compose/runtime/n4;Landroidx/compose/runtime/l2;Landroidx/compose/runtime/l2;)Lae/u;",
     patch_free_handler,
-    "Choose Free local Guest route",
+    "Choose Free local Guest handler",
 )
 
 
-# Recomposition follows the step-state change above. The selected flag then
-# removes the onboarding layer, revealing the already-initialized main screen.
-def patch_onboarding_render(method):
-    if "GuestPolicy;->isSelected" in method:
-        raise RuntimeError("Onboarding Guest completion gate already exists")
-    old = """    .end annotation
+# CRASH FIX: OnboardingScreen must run its generated Compose group prologue and
+# epilogue. Never insert an early return into the composable itself.
+text = ONBOARDING.read_text(encoding="utf-8")
+sig = ".method public static final OnboardingScreen(Lme/c;Landroidx/compose/runtime/p;I)V"
+start = text.find(sig)
+end = text.find(".end method", start)
+if start < 0 or end < 0:
+    raise RuntimeError("OnboardingScreen composable not found")
+if "GuestPolicy;->isSelected" in text[start:end]:
+    raise RuntimeError("Unsafe Guest early-return still exists in OnboardingScreen")
 
-    .line 1
-    move-object/from16 v8, p0
-"""
-    new = """    .end annotation
 
-    .line 1
-    sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
-    if-eqz v0, :mlm_guest_render_onboarding
-    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isSelected(Landroid/content/Context;)Z
-    move-result v0
-    if-eqz v0, :mlm_guest_render_onboarding
-    return-void
-    :mlm_guest_render_onboarding
-    move-object/from16 v8, p0
+# Parent AppScreen skips the onboarding child once Guest is selected, while
+# keeping the caller's q0.x() immediately after the conditional.
+def patch_app_screen(method):
+    call = "    invoke-static {v1, v7, v0}, Lcom/mlmvpn/scanner/ui/account/OnboardingScreenKt;->OnboardingScreen(Lme/c;Landroidx/compose/runtime/p;I)V\n"
+    if "mlm_guest_skip_onboarding" in method:
+        raise RuntimeError("AppScreen Guest skip condition already exists")
+    wrapped = """    sget-object v2, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
+    if-eqz v2, :mlm_guest_show_onboarding
+    invoke-static {v2}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isSelected(Landroid/content/Context;)Z
+    move-result v2
+    if-eqz v2, :mlm_guest_show_onboarding
+    goto :mlm_guest_skip_onboarding
+    :mlm_guest_show_onboarding
+""" + call + """    :mlm_guest_skip_onboarding
 """
-    return once(method, old, new, "Onboarding selected Guest early exit")
+    return once(method, call, wrapped, "AppScreen onboarding child invocation")
 
 
 edit_method(
-    ONBOARDING,
-    ".method public static final OnboardingScreen(Lme/c;Landroidx/compose/runtime/p;I)V",
-    patch_onboarding_render,
-    "OnboardingScreen hide after Guest selection",
+    APP_SCREEN,
+    ".method public static final AppScreen(Landroidx/compose/runtime/p;I)V",
+    patch_app_screen,
+    "AppScreen crash-safe Guest onboarding gate",
 )
 
 
 (ROOT / "MADE-BY-SG-FREE-GUEST-ENTRY.md").write_text(
-    "# MLM VPN 1.2.52 — Choose Free local Guest entry\n\n"
+    "# MLM VPN 1.2.52 — crash-safe Choose Free local Guest entry\n\n"
     "- Choose Free with an enabled local Guest no longer routes to Register/Login.\n"
-    "- The handler stores the explicit Free selection locally and returns without calling an account API.\n"
-    "- Local UI identity remains made_by_sg; local tier/plan remains Legendary (5).\n"
-    "- Compose state is updated to guest_done and the selected Guest flag removes the onboarding layer.\n"
+    "- The handler stores the explicit Free selection locally and returns without an account API call.\n"
+    "- The local display identity remains made_by_sg; the prior Legendary tier 5 is retained.\n"
+    "- AppScreen skips the onboarding child after selection while still closing its Compose group.\n"
+    "- OnboardingScreen has no early return, preserving Compose start/end group balance.\n"
     "- No backend session, access token, signed entitlement, or protocol credential is fabricated.\n"
-    "- The previous automatic app-update suppression and VPN preservation changes are retained.\n"
-    "- AppGate remote integrity attestation, server account features, and protocol authentication remain unchanged.\n"
-    "- No device/emulator runtime test is claimed unless separately performed.\n",
+    "- Previous Guest/Legendary changes and automatic app-update suppression remain in the build.\n"
+    "- AppGate remote integrity attestation and protocol authentication are not modified here.\n"
+    "- No device/emulator runtime test is claimed; the APK build and static Compose structure are checked.\n",
     encoding="utf-8",
 )
-print("Choose Free -> local made_by_sg Guest patch applied")
+print("Crash-safe Choose Free -> local made_by_sg Guest patch applied")

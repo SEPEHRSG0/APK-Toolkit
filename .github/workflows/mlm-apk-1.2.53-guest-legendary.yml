@@ -15,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: mlm-apk-1.2.53-guest-legendary-build
+  group: mlm-apk-1.2.53-guest-legendary-signin-fix
   cancel-in-progress: false
 
 jobs:

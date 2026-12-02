@@ -98,33 +98,6 @@ if "method public static isSelected(" not in policy:
 POLICY.write_text(policy, encoding="utf-8")
 
 
-# A direct call to Account.chooseFree in a Guest build must also remain offline.
-def patch_choose_free(method):
-    if "GuestPolicy;->select" in method:
-        raise RuntimeError("Account.chooseFree already patched")
-    marker = "    .end annotation\n"
-    pos = method.find(marker)
-    if pos < 0:
-        raise RuntimeError("Account.chooseFree annotation terminator not found")
-    pos += len(marker)
-    block = """
-    sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
-    if-eqz v0, :choose_free_remote
-    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isEnabled(Landroid/content/Context;)Z
-    move-result v1
-    if-eqz v1, :choose_free_remote
-    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->select(Landroid/content/Context;)V
-    sget-object v0, Lae/u;->a:Lae/u;
-    return-object v0
-    :choose_free_remote
-"""
-    return method[:pos] + block + method[pos:]
-
-
-edit_method(ACCOUNT, ".method public final chooseFree(Lee/d;)Ljava/lang/Object;",
-            patch_choose_free, "Account.chooseFree")
-
-
 # This is the actual Choose Free handler: with no Session it previously pushed
 # the user to Register. An enabled local Guest now records selection and updates
 # Compose state; no Account API or remote login method is called.

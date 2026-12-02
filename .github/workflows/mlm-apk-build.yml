@@ -124,7 +124,9 @@ jobs:
           python3 scripts/patch_mlm_free_guest_entry.py work/project
           grep -q 'GuestPolicy;->select' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt$OnboardingScreen$4.smali'
           grep -q 'guest_free_register' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt$OnboardingScreen$4.smali'
-          grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali
+          grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt.smali
+          grep -q 'mlm_guest_skip_onboarding' work/project/smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt.smali
+          ! grep -q 'GuestPolicy;->isSelected' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali
           grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/GuestPolicy.smali
           cat work/project/MADE-BY-SG-FREE-GUEST-ENTRY.md
 
@@ -213,7 +215,7 @@ jobs:
             echo "- Local UI profile: made_by_sg (no remote session or protocol credentials fabricated)"
             echo "- Local Guest feature tier: 5 (Legendary)"
             echo "- Choose Free: routes to local Guest without a server-side Account API call"
-            echo "- Onboarding: hidden after local Free Guest selection"
+            echo "- Onboarding: parent AppScreen skips the child while preserving Compose group balance"
             echo "- Automatic app-version polls: disabled at startup, foreground, background sweep and VPN-connected callback"
             echo "- Stale AppLock UPDATE state: cleared; ROOTED lock behavior retained"
             echo "- Manual app update UI: preserved"
@@ -221,7 +223,7 @@ jobs:
             echo "- Native libraries and DEX entry names: compared against original and unchanged"
             echo "- Ed25519 entitlement verification, AppGate remote integrity attestation, and protocol authentication: not modified"
             echo
-            echo "The APK was rebuilt, zipaligned and signed with the same development key as the previous Guest/Legendary build. No emulator/device runtime test was run by this workflow."
+            echo "The prior Compose early return was removed; AppScreen now conditionally omits the Onboarding child while maintaining the parent Compose group. APK was rebuilt, zipaligned and signed with the same development key. No emulator/device runtime test was run."
             echo
             echo "For private remote services, the development signer must be allowlisted by the AppGate service. Remote app-integrity detection has not been bypassed."
           } > output/BUILD-REPORT.md
@@ -230,7 +232,7 @@ jobs:
       - name: Upload signed APK, signing identity and decoded source
         uses: actions/upload-artifact@v4
         with:
-          name: mlm-vpn-1.2.52-free-guest-made-by-sg-build
+          name: mlm-vpn-1.2.52-free-guest-made-by-sg-crashfix-build
           path: output/
           if-no-files-found: error
           compression-level: 1

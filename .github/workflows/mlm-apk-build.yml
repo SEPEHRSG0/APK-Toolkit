@@ -6,10 +6,12 @@ on:
     branches: [main]
     paths:
       - "scripts/patch_mlm_guest.py"
+      - "scripts/patch_mlm_followup.py"
       - ".github/workflows/mlm-apk-build.yml"
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: mlm-apk-guest-build
@@ -100,6 +102,17 @@ jobs:
           test -s work/project/smali_classes3/com/mlmvpn/scanner/account/GuestPolicy.smali
           cat work/project/GUEST-LEGENDARY-PATCH.md
 
+      - name: Apply made_by_sg profile and suppress automatic app update checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_mlm_followup.py work/project
+          grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          grep -q 'made_by_sg_profile_done' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/store/StoreManager$checkAll$1.smali'
+          ! grep -q 'UpdateChecker;->' 'work/project/smali_classes3/com/mlmvpn/scanner/MyVpnService$onCreate$2$1.smali'
+          cat work/project/MADE-BY-SG-FOLLOWUP.md
+
       - name: Rebuild APK
         shell: bash
         run: |
@@ -108,51 +121,55 @@ jobs:
           test -s output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk
           ls -lh output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk
 
-      - name: Generate development signing key and sign
+      - name: Restore existing development signing identity
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          STOREPASS="$(openssl rand -hex 24)"
-          KEYPASS="$STOREPASS"
+          ARCHIVE="$RUNNER_TEMP/previous-guest-legendary-artifact.zip"
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/SEPEHRSG0/APK-Toolkit/actions/artifacts/15632393085/zip" \
+            -o "$ARCHIVE"
+          unzip -p "$ARCHIVE" mlm-vpn-development.keystore > output/mlm-vpn-development.keystore
+          unzip -p "$ARCHIVE" SIGNING-KEY-INFO.txt > output/SIGNING-KEY-INFO.txt
+          test -s output/mlm-vpn-development.keystore
+          STOREPASS="$(sed -n 's/^Store password: //p' output/SIGNING-KEY-INFO.txt | head -n 1)"
+          KEYPASS="$(sed -n 's/^Key password: //p' output/SIGNING-KEY-INFO.txt | head -n 1)"
+          test -n "$STOREPASS"
+          test -n "$KEYPASS"
           echo "::add-mask::$STOREPASS"
           echo "::add-mask::$KEYPASS"
           echo "MLM_STOREPASS=$STOREPASS" >> "$GITHUB_ENV"
           echo "MLM_KEYPASS=$KEYPASS" >> "$GITHUB_ENV"
-          keytool -genkeypair -v \
-            -keystore output/mlm-vpn-development.keystore \
-            -alias mlm-dev \
-            -keyalg RSA -keysize 4096 -validity 10000 \
-            -dname "CN=MLM VPN Development Build, O=APK Toolkit, C=US" \
-            -storepass "$STOREPASS" -keypass "$KEYPASS"
+          echo "Existing development signing identity restored."
+
+      - name: Align and sign with the existing development key
+        shell: bash
+        run: |
+          set -euo pipefail
           zipalign -p -f 4 \
             output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk \
-            output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
+            output/mlm-vpn-1.2.52-made-by-sg-aligned.apk
           apksigner sign \
             --ks output/mlm-vpn-development.keystore \
             --ks-key-alias mlm-dev \
-            --ks-pass "pass:$STOREPASS" \
-            --key-pass "pass:$KEYPASS" \
-            --out output/MLM-VPN-1.2.52-GUEST-LEGENDARY.apk \
-            output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
-          cat > output/SIGNING-KEY-INFO.txt <<EOF
-          Development signing identity
-          Keystore: mlm-vpn-development.keystore
-          Alias: mlm-dev
-          Store password: $STOREPASS
-          Key password: $KEYPASS
-
-          Keep this keystore and both passwords private. They are required to sign future updates with the same development identity.
-          This development key is different from the original publisher key.
-          EOF
-          rm -f output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk output/mlm-vpn-1.2.52-guest-legendary-aligned.apk
+            --ks-pass "pass:$MLM_STOREPASS" \
+            --key-pass "pass:$MLM_KEYPASS" \
+            --out output/MLM-VPN-1.2.52-MADE-BY-SG.apk \
+            output/mlm-vpn-1.2.52-made-by-sg-aligned.apk
+          rm -f output/mlm-vpn-1.2.52-guest-legendary-unsigned.apk output/mlm-vpn-1.2.52-made-by-sg-aligned.apk
 
       - name: Verify signature, alignment, package and native libraries
         shell: bash
         run: |
           set -euo pipefail
-          APK="output/MLM-VPN-1.2.52-GUEST-LEGENDARY.apk"
+          APK="output/MLM-VPN-1.2.52-MADE-BY-SG.apk"
           zipalign -c -v 4 "$APK"
           apksigner verify --verbose --print-certs "$APK" | tee output/SIGNATURE-VERIFICATION.txt
+          grep -qi "dc4794a6b550d49150af34336dfd763f13c6a3ceb1ce31a88110b4f09e9f2aa3" output/SIGNATURE-VERIFICATION.txt
           aapt dump badging "$APK" > output/APK-METADATA.txt
           sed -n "1,3p" output/APK-METADATA.txt
           grep -q "package: name='com.mlmvpn.scanner'" output/APK-METADATA.txt
@@ -170,23 +187,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          (cd work && zip -qr -1 ../output/MLM-VPN-1.2.52-GUEST-LEGENDARY-SOURCE.zip project)
+          (cd work && zip -qr -1 ../output/MLM-VPN-1.2.52-MADE-BY-SG-SOURCE.zip project)
           {
-            echo "# MLM VPN 1.2.52 - Guest / Legendary development build"
+            echo "# MLM VPN 1.2.52 - made_by_sg development build"
             echo
             echo "- Original SHA-256: $(awk '{print $1}' output/original.sha256)"
             echo "- Output APK SHA-256: $(awk '{print $1}' output/guest-legendary.sha256)"
             echo "- Package: com.mlmvpn.scanner"
             echo "- Version: 1.2.52 (88)"
-            echo "- Guest state: persistent local SharedPreferences"
-            echo "- Guest feature tier: 5 (Legendary)"
-            echo "- Startup app update prompt: disabled"
+            echo "- Local UI profile: made_by_sg (no remote session or protocol credentials fabricated)"
+            echo "- Local Guest feature tier: 5 (Legendary)"
+            echo "- Automatic app-version polls: disabled at startup, foreground, background sweep and VPN-connected callback"
+            echo "- Stale AppLock UPDATE state: cleared; ROOTED lock behavior retained"
             echo "- Manual app update UI: preserved"
-            echo "- VPN engine update code: preserved"
+            echo "- VPN engine/config update code: preserved"
             echo "- Native libraries and DEX entry names: compared against original and unchanged"
-            echo "- Ed25519 entitlement verification and protocol authentication: not modified"
+            echo "- Ed25519 entitlement verification, AppGate remote integrity attestation, and protocol authentication: not modified"
             echo
-            echo "The APK was rebuilt, zipaligned and signature-verified. No emulator/device runtime test was run by this workflow."
+            echo "The APK was rebuilt, zipaligned and signed with the same development key as the previous Guest/Legendary build. No emulator/device runtime test was run by this workflow."
+            echo
+            echo "For private remote services, the development signer must be allowlisted by the AppGate service. Remote app-integrity detection has not been bypassed."
             echo
             echo "A different development certificate was generated. Uninstall an existing app signed with the original publisher key before installing this APK. Keep the keystore and passwords for future updates."
           } > output/BUILD-REPORT.md
@@ -195,7 +215,7 @@ jobs:
       - name: Upload signed APK, signing identity and decoded source
         uses: actions/upload-artifact@v4
         with:
-          name: mlm-vpn-1.2.52-guest-legendary-build
+          name: mlm-vpn-1.2.52-made-by-sg-followup-build
           path: output/
           if-no-files-found: error
           compression-level: 1

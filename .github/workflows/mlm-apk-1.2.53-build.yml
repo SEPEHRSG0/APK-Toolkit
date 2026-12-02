@@ -1,0 +1,247 @@
+name: MLM VPN 1.2.53 - made_by_sg Developer Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mlm-1.2.53-work
+    paths:
+      - "scripts/patch_mlm_dev_branding_1_2_53.py"
+      - ".github/workflows/mlm-apk-1.2.53-build.yml"
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: mlm-apk-1.2.53-developer-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout isolated 1.2.53 work branch
+        uses: actions/checkout@v7
+        with:
+          ref: mlm-1.2.53-work
+          fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Download exact 1.2.53 original and verify SHA-256
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input output work
+          gh release download mlm-original-1.2.53 --repo SEPEHRSG0/APK-Toolkit --pattern 'MLM12.2.53.apk' --dir input
+          ORIGINAL="input/MLM12.2.53.apk"
+          test -s "$ORIGINAL"
+          ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
+          EXPECTED="d1a1ad40d8118738486087a4c78a64bd4ac43931259c1ba4a925e05d2efc147a"
+          test "$ACTUAL" = "$EXPECTED" || { echo "Original SHA-256 mismatch: $ACTUAL" >&2; exit 1; }
+          echo "$ACTUAL  $ORIGINAL" | tee output/ORIGINAL-SHA256.txt
+          echo "ORIGINAL_APK=$ORIGINAL" >> "$GITHUB_ENV"
+
+      - name: Install APKTool with authenticated GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq unzip zip
+          mkdir -p "$RUNNER_TEMP/apktool"
+          HEADERS=(-H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28")
+          URL="$(curl -fsSL "${HEADERS[@]}" https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          test -n "$URL" && test "$URL" != "null"
+          curl -fL "${HEADERS[@]}" "$URL" -o "$RUNNER_TEMP/apktool/apktool.jar"
+          printf '#!/usr/bin/env bash\nexec java -Xmx8g -jar "$RUNNER_TEMP/apktool/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool/apktool"
+          chmod +x "$RUNNER_TEMP/apktool/apktool"
+          echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/apktool:$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          apktool --version
+          apksigner version
+          zipalign -h >/dev/null 2>&1 || true
+
+      - name: Decode original 1.2.53 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$ORIGINAL_APK" -o work/project
+          test -s work/project/AndroidManifest.xml
+          test -d work/project/smali_classes3/com/mlmvpn/scanner/account
+          test -d work/project/smali_classes4/com/mlmvpn/scanner/update
+          find work/project -type f -name '*.smali' | wc -l | tee output/DECODED-SMALI-COUNT.txt
+          for f in \
+            smali_classes3/com/mlmvpn/scanner/account/Account.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Me.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Ent.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Plans.smali \
+            smali_classes3/com/mlmvpn/scanner/account/PlanGate.smali \
+            smali_classes3/com/mlmvpn/scanner/account/PlanWatch.smali \
+            smali_classes3/com/mlmvpn/scanner/gate/AppGate.smali \
+            smali_classes3/com/mlmvpn/scanner/gate/ApkTrust.smali; do
+            sha256sum "work/project/$f"
+          done > work/protected-before.sha256
+
+      - name: Apply version-specific safe developer patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_mlm_dev_branding_1_2_53.py work/project
+          grep -q 'MLM VPN · made_by_sg' work/project/res/values/strings.xml
+          ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt$AppScreen$10$1.smali'
+          ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/MyVpnService$onCreate$2$1.smali'
+          ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/store/StoreManager$checkAll$1.smali'
+          grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes4/com/mlmvpn/scanner/ui/settings/UpdateCheckScreenKt$UpdateCheckScreen$4$1.smali'
+          for f in \
+            smali_classes3/com/mlmvpn/scanner/account/Account.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Me.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Ent.smali \
+            smali_classes3/com/mlmvpn/scanner/account/Plans.smali \
+            smali_classes3/com/mlmvpn/scanner/account/PlanGate.smali \
+            smali_classes3/com/mlmvpn/scanner/account/PlanWatch.smali \
+            smali_classes3/com/mlmvpn/scanner/gate/AppGate.smali \
+            smali_classes3/com/mlmvpn/scanner/gate/ApkTrust.smali; do
+            sha256sum "work/project/$f"
+          done > work/protected-after.sha256
+          diff -u work/protected-before.sha256 work/protected-after.sha256
+          cat work/project/MADE-BY-SG-1.2.53-PATCH-REPORT.md
+
+      - name: Rebuild 1.2.53 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool b work/project -o output/MLM-VPN-1.2.53-MADE-BY-SG-DEV-unsigned.apk
+          test -s output/MLM-VPN-1.2.53-MADE-BY-SG-DEV-unsigned.apk
+          ls -lh output/MLM-VPN-1.2.53-MADE-BY-SG-DEV-unsigned.apk
+
+      - name: Restore existing development signing identity from prior successful build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="$RUNNER_TEMP/prior-development-build.zip"
+          curl --fail --location --silent --show-error \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/SEPEHRSG0/APK-Toolkit/actions/artifacts/15644789176/zip" \
+            -o "$ARCHIVE"
+          mkdir -p "$RUNNER_TEMP/mlm-signing"
+          unzip -p "$ARCHIVE" mlm-vpn-development.keystore > "$RUNNER_TEMP/mlm-signing/mlm-vpn-development.keystore"
+          unzip -p "$ARCHIVE" SIGNING-KEY-INFO.txt > "$RUNNER_TEMP/mlm-signing/SIGNING-KEY-INFO.txt"
+          test -s "$RUNNER_TEMP/mlm-signing/mlm-vpn-development.keystore"
+          STOREPASS="$(sed -n 's/^Store password: //p' "$RUNNER_TEMP/mlm-signing/SIGNING-KEY-INFO.txt" | head -n 1)"
+          KEYPASS="$(sed -n 's/^Key password: //p' "$RUNNER_TEMP/mlm-signing/SIGNING-KEY-INFO.txt" | head -n 1)"
+          test -n "$STOREPASS" && test -n "$KEYPASS"
+          echo "::add-mask::$STOREPASS"
+          echo "::add-mask::$KEYPASS"
+          echo "MLM_STOREPASS=$STOREPASS" >> "$GITHUB_ENV"
+          echo "MLM_KEYPASS=$KEYPASS" >> "$GITHUB_ENV"
+
+      - name: Zipalign and sign with existing development key
+        shell: bash
+        run: |
+          set -euo pipefail
+          zipalign -p -f 4 \
+            output/MLM-VPN-1.2.53-MADE-BY-SG-DEV-unsigned.apk \
+            "$RUNNER_TEMP/MLM-VPN-1.2.53-aligned.apk"
+          apksigner sign \
+            --ks "$RUNNER_TEMP/mlm-signing/mlm-vpn-development.keystore" \
+            --ks-key-alias mlm-dev \
+            --ks-pass "pass:$MLM_STOREPASS" \
+            --key-pass "pass:$MLM_KEYPASS" \
+            --out output/MLM-VPN-1.2.53-MADE-BY-SG-DEV.apk \
+            "$RUNNER_TEMP/MLM-VPN-1.2.53-aligned.apk"
+          rm -f output/MLM-VPN-1.2.53-MADE-BY-SG-DEV-unsigned.apk "$RUNNER_TEMP/MLM-VPN-1.2.53-aligned.apk"
+          rm -rf "$RUNNER_TEMP/mlm-signing" "$RUNNER_TEMP/prior-development-build.zip"
+
+      - name: Verify signature, package, version, DEX and native libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="output/MLM-VPN-1.2.53-MADE-BY-SG-DEV.apk"
+          zipalign -c -v 4 "$APK"
+          apksigner verify --verbose --print-certs "$APK" | tee output/SIGNATURE-VERIFICATION.txt
+          grep -qi "dc4794a6b550d49150af34336dfd763f13c6a3ceb1ce31a88110b4f09e9f2aa3" output/SIGNATURE-VERIFICATION.txt
+          aapt dump badging "$APK" > output/APK-METADATA.txt
+          grep -q "package: name='com.mlmvpn.scanner' versionCode='89' versionName='1.2.53'" output/APK-METADATA.txt
+          grep -q "MLM VPN" output/APK-METADATA.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^lib/.+[.]so$' | sort > work/original-native.txt
+          unzip -Z1 "$APK" | grep -E '^lib/.+[.]so$' | sort > work/rebuilt-native.txt
+          diff -u work/original-native.txt work/rebuilt-native.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > work/original-dex.txt
+          unzip -Z1 "$APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > work/rebuilt-dex.txt
+          diff -u work/original-dex.txt work/rebuilt-dex.txt
+          sha256sum "$APK" | tee output/APK-SHA256.txt
+          echo "Native library entries preserved: $(wc -l < work/rebuilt-native.txt)" | tee output/BUILD-CHECKS.txt
+          echo "DEX entries preserved: $(wc -l < work/rebuilt-dex.txt)" | tee -a output/BUILD-CHECKS.txt
+          echo "Original SHA-256: $(awk '{print $1}' output/ORIGINAL-SHA256.txt)" >> output/BUILD-CHECKS.txt
+
+      - name: Package minimal patch source and build report
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p output/source-patch
+          cp scripts/patch_mlm_dev_branding_1_2_53.py output/source-patch/
+          cp work/project/MADE-BY-SG-1.2.53-PATCH-REPORT.md output/source-patch/
+          for f in \
+            res/values/strings.xml \
+            res/values-fa/strings.xml \
+            res/values-ru/strings.xml \
+            res/values-zh/strings.xml \
+            smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt\$AppScreen\$10\$1.smali \
+            smali_classes3/com/mlmvpn/scanner/MyVpnService\$onCreate\$2\$1.smali \
+            smali_classes3/com/mlmvpn/scanner/store/StoreManager\$checkAll\$1.smali; do
+            mkdir -p "output/source-patch/$(dirname "$f")"
+            cp "work/project/$f" "output/source-patch/$f"
+          done
+          (cd output && zip -qr -1 MLM-VPN-1.2.53-PATCH-SOURCE.zip source-patch)
+          {
+            echo "# MLM VPN 1.2.53 — made_by_sg developer build"
+            echo
+            echo "- Original APK SHA-256: $(awk '{print $1}' output/ORIGINAL-SHA256.txt)"
+            echo "- Output APK SHA-256: $(awk '{print $1}' output/APK-SHA256.txt)"
+            echo "- Package: com.mlmvpn.scanner"
+            echo "- Version: 1.2.53 (89)"
+            echo "- Display label: MLM VPN · made_by_sg"
+            echo "- Automatic APK-version polls: suppressed at app screen startup, VPN-connected callback and StoreManager background sweep"
+            echo "- Manual update UI/check/download/install: preserved"
+            echo "- Account/session, signed entitlements, expiration logic and actual plan tier: unchanged"
+            echo "- PlanGate and PlanWatch: unchanged"
+            echo "- AppGate remote attestation and ApkTrust signer verification: unchanged"
+            echo "- VPN protocols, native libraries and six DEX entries: checked against the original APK and preserved"
+            echo "- StoreChannel manifests and engine update pipeline: preserved"
+            echo "- Development signer SHA-256: dc4794a6b550d49150af34336dfd763f13c6a3ceb1ce31a88110b4f09e9f2aa3"
+            echo
+            echo "This is a branded developer build only. It does not create a server account, mint credentials, or grant Legendary/paid access. The development signer may require AppGate/backend allowlisting for private remote services. No emulator/device runtime test was performed."
+            echo
+            echo "The original release asset and previous 1.2.52 releases were not modified."
+          } > output/BUILD-REPORT.md
+          rm -rf output/source-patch
+
+      - name: Upload signed 1.2.53 developer APK and build report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.53-made-by-sg-developer-build
+          path: output/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30

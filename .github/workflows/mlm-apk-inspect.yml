@@ -48,6 +48,8 @@ jobs:
               TAG="${{ github.event.release.tag_name }}"
             elif [ -n "$RELEASE_TAG_INPUT" ]; then
               TAG="$RELEASE_TAG_INPUT"
+            else
+              TAG="mlm-original-1.2.52"
             fi
             if [ -n "$TAG" ]; then
               gh release download "$TAG" --pattern '*.apk' --dir input

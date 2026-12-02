@@ -2,6 +2,13 @@ name: MLM VPN 1.2.52 - Decode and inspect
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional release tag containing the original APK asset"
+        required: false
+        type: string
+  release:
+    types: [published]
   push:
     paths:
       - "input/*.apk"
@@ -16,25 +23,51 @@ concurrency:
 jobs:
   decode:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Locate original APK
         id: apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print 2>/dev/null | sort)
+          mkdir -p input
+          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            TAG=""
+            if [ "${GITHUB_EVENT_NAME}" = "release" ]; then
+              TAG="${{ github.event.release.tag_name }}"
+            elif [ -n "$RELEASE_TAG_INPUT" ]; then
+              TAG="$RELEASE_TAG_INPUT"
+            fi
+            if [ -n "$TAG" ]; then
+              gh release download "$TAG" --pattern '*.apk' --dir input
+              mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print | sort)
+            fi
+          fi
           if [ "${#APKS[@]}" -ne 1 ]; then
-            echo "Expected exactly one APK in input/. Found: ${#APKS[@]}" >&2
-            printf '%s\n' "${APKS[@]}" >&2
-            echo "Upload the original MLM VPN 1.2.52 APK to input/MLM-VPN-1.2.52.apk." >&2
+            echo "Expected exactly one APK in input/ or one APK asset in the selected Release. Found: ${#APKS[@]}" >&2
+            echo "Attach the original 1.2.52 APK to a new GitHub Release and publish it, or put it in input/." >&2
             exit 1
           fi
           echo "path=${APKS[0]}" >> "$GITHUB_OUTPUT"
           sha256sum "${APKS[0]}" | tee original.sha256
+
+      - name: Verify the expected original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL="$(sha256sum "${{ steps.apk.outputs.path }}" | awk '{print $1}')"
+          EXPECTED="a1e8ab311fab319c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Unexpected APK SHA-256: $ACTUAL" >&2
+            exit 1
+          fi
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -42,12 +75,17 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android inspection tools
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Install APKTool and JADX
         shell: bash
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y unzip jq xmlstarlet
+          sudo apt-get install -y unzip jq
           mkdir -p "$RUNNER_TEMP/android-tools"
           APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
           JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-.*[.]zip$"))][0].browser_download_url')"
@@ -62,7 +100,8 @@ jobs:
           SH
           chmod +x "$RUNNER_TEMP/android-tools/apktool"
           echo "$RUNNER_TEMP/android-tools" >> "$GITHUB_PATH"
-          find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f \( -name aapt -o -name aapt2 -o -name apksigner -o -name zipalign \) -print | sort -V | tee android-build-tools.txt
+          echo "Android build-tools:"
+          ls -1 "$ANDROID_HOME/build-tools/35.0.0"/{aapt,aapt2,apksigner,zipalign}
           "$RUNNER_TEMP/android-tools/apktool" --version
           find "$RUNNER_TEMP/android-tools/jadx" -type f -name jadx -print -quit | tee jadx-launcher.txt
 

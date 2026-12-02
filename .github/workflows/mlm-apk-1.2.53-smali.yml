@@ -70,6 +70,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/apktool/apktool"
           echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/apktool:$ANDROID_HOME/build-tools/35.0.0:$PATH"
           apktool --version
           aapt version
           apksigner version

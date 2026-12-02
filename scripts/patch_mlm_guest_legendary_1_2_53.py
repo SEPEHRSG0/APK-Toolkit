@@ -233,7 +233,7 @@ profile_block = """    sget-object v1, Lcom/mlmvpn/scanner/account/Account;->app
     :made_by_sg_profile_done
 """
 account_text = account.read_text(encoding="utf-8")
-account_text = replace_once(
+account_text = replace_text_once(
     account_text,
     "    move-result v23\n\n    .line 593\n",
     "    move-result v23\n\n" + profile_block + "\n    .line 593\n",
@@ -269,7 +269,7 @@ def patch_tier_guest(method: str) -> str:
     return v0
     :guest_tier_continue
 """
-    return replace_once(method, "    .locals 8\n", block, "Account.tier Guest branch")
+    return replace_text_once(method, "    .locals 8\n", block, "Account.tier Guest branch")
 
 edit_method(account, ".method public final tier()I", patch_tier_guest, "Account.tier")
 
@@ -284,7 +284,7 @@ def patch_guest_refresh(method: str) -> str:
     return-object v0
     :guest_refresh_continue
 """
-    return replace_once(method, "    .end annotation\n", "    .end annotation\n" + block,
+    return replace_text_once(method, "    .end annotation\n", "    .end annotation\n" + block,
                         "Account.refresh Guest branch")
 
 edit_method(account, ".method public final refresh(ZLhe/d;)Ljava/lang/Object;",
@@ -301,7 +301,7 @@ def patch_guest_foreground(method: str) -> str:
     return-object v0
     :guest_foreground_continue
 """
-    return replace_once(method, "    .end annotation\n", "    .end annotation\n" + block,
+    return replace_text_once(method, "    .end annotation\n", "    .end annotation\n" + block,
                         "Account.onForeground Guest branch")
 
 edit_method(account, ".method public final onForeground(Lhe/d;)Ljava/lang/Object;",
@@ -330,7 +330,7 @@ def patch_id_of(method: str) -> str:
     return-object p1
     :idof_legacy_list
 """
-    return replace_once(method, "    .locals 2\n", block, "Plans.idOf Legendary mapping")
+    return replace_text_once(method, "    .locals 2\n", block, "Plans.idOf Legendary mapping")
 
 edit_method(plans, ".method public final idOf(I)Ljava/lang/String;", patch_id_of, "Plans.idOf")
 
@@ -351,7 +351,7 @@ def patch_tier_of(method: str) -> str:
     return p1
     :tierof_legacy_list
 """
-    return replace_once(method, "    .locals 2\n", block, "Plans.tierOf Legendary mapping")
+    return replace_text_once(method, "    .locals 2\n", block, "Plans.tierOf Legendary mapping")
 
 edit_method(plans, ".method public final tierOf(Ljava/lang/String;)I", patch_tier_of, "Plans.tierOf")
 
@@ -431,7 +431,7 @@ for rel, (old_label, new_label, old_desc, new_desc) in localized.items():
     text = p.read_text(encoding="utf-8")
     text = replace_text_once(text, f'<string name="plan_diamond">{old_label}</string>',
                         f'<string name="plan_diamond">{new_label}</string>', f"{rel} plan label")
-    text = replace_once(text, f'<string name="plan_for_diamond">{old_desc}</string>',
+    text = replace_text_once(text, f'<string name="plan_for_diamond">{old_desc}</string>',
                         f'<string name="plan_for_diamond">{new_desc}</string>', f"{rel} plan description")
     p.write_text(text, encoding="utf-8")
 

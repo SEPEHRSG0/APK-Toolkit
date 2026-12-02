@@ -10,8 +10,7 @@ on:
   release:
     types: [published]
   push:
-    paths:
-      - "input/*.apk"
+    branches: [main]
 
 permissions:
   contents: read
@@ -27,6 +26,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
 
       - name: Locate original APK
         id: apk

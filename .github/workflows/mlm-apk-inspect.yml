@@ -122,6 +122,15 @@ jobs:
           find output/apktool-project -maxdepth 2 -type d -print | sort > output/apktool-tree.txt
           find output/apktool-project -type f -name '*.smali' | wc -l > output/smali-file-count.txt
 
+      - name: Upload decoded Smali project for immediate review
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.52-smali-project
+          path: output/apktool-project/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 14
+
       - name: Decompile DEX with JADX
         shell: bash
         run: |

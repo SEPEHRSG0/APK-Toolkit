@@ -36,6 +36,13 @@ def replace_once(path: Path, old: str, new: str, label: str) -> None:
     path.write_text(text.replace(old, new, 1), encoding="utf-8")
 
 
+def replace_text_once(text: str, old: str, new: str, label: str) -> str:
+    count = text.count(old)
+    if count != 1:
+        raise RuntimeError(f"{label}: expected exactly one text match, found {count}")
+    return text.replace(old, new, 1)
+
+
 # Developer build label, localized resource copies included.
 for rel in (
     "res/values/strings.xml",
@@ -168,7 +175,7 @@ if not guest_policy.exists():
 
 # Enable the persistent local Guest flag during Account.init.
 account_text = account.read_text(encoding="utf-8")
-account_text = replace_once(
+account_text = replace_text_once(
     account_text,
     "    sput-object v2, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;\n",
     "    sput-object v2, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;\n\n"
@@ -247,7 +254,7 @@ def patch_ready_guest(method: str) -> str:
     return v0
     :guest_ready_continue
 """
-    return replace_once(method, "    .locals 2\n", block, "Account.ready Guest branch")
+    return replace_text_once(method, "    .locals 2\n", block, "Account.ready Guest branch")
 
 edit_method(account, ".method public final ready()Z", patch_ready_guest, "Account.ready")
 
@@ -302,7 +309,7 @@ edit_method(account, ".method public final onForeground(Lhe/d;)Ljava/lang/Object
 
 # Make Legendary the only selectable top plan and preserve old numeric aliases.
 plans_text = plans.read_text(encoding="utf-8")
-plans_text = replace_once(
+plans_text = replace_text_once(
     plans_text,
     "    filled-new-array/range {v1 .. v6}, [Ljava/lang/String;\n",
     "    filled-new-array {v1, v2, v3, v4, v6}, [Ljava/lang/String;\n",
@@ -351,7 +358,7 @@ edit_method(plans, ".method public final tierOf(Ljava/lang/String;)I", patch_tie
 # Hide the Login onboarding step and default onboarding to Legendary.
 onboarding = ROOT / "smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali"
 def patch_onboarding_route(method: str) -> str:
-    method = replace_once(method, "    .locals 0\n", "    .locals 1\n", "OnboardingScreen route locals")
+    method = replace_text_once(method, "    .locals 0\n", "    .locals 1\n", "OnboardingScreen route locals")
     block = """    const-string v0, "login"
     invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
     move-result v0
@@ -359,7 +366,7 @@ def patch_onboarding_route(method: str) -> str:
     const-string p1, "plans"
     :onboarding_keep_step
 """
-    return replace_once(
+    return replace_text_once(
         method,
         "    invoke-interface {p0, p1}, Landroidx/compose/runtime/l2;->setValue(Ljava/lang/Object;)V\n",
         block + "    invoke-interface {p0, p1}, Landroidx/compose/runtime/l2;->setValue(Ljava/lang/Object;)V\n",
@@ -369,7 +376,7 @@ def patch_onboarding_route(method: str) -> str:
 edit_method(onboarding, ".method private static final OnboardingScreen$lambda$4(Landroidx/compose/runtime/l2;Ljava/lang/String;)V",
             patch_onboarding_route, "OnboardingScreen login route")
 onboarding_text = onboarding.read_text(encoding="utf-8")
-onboarding_text = replace_once(
+onboarding_text = replace_text_once(
     onboarding_text,
     '    const-string v0, "max"\n',
     '    const-string v0, "legendary"\n',
@@ -422,7 +429,7 @@ localized = {
 for rel, (old_label, new_label, old_desc, new_desc) in localized.items():
     p = ROOT / "res" / rel
     text = p.read_text(encoding="utf-8")
-    text = replace_once(text, f'<string name="plan_diamond">{old_label}</string>',
+    text = replace_text_once(text, f'<string name="plan_diamond">{old_label}</string>',
                         f'<string name="plan_diamond">{new_label}</string>', f"{rel} plan label")
     text = replace_once(text, f'<string name="plan_for_diamond">{old_desc}</string>',
                         f'<string name="plan_for_diamond">{new_desc}</string>', f"{rel} plan description")

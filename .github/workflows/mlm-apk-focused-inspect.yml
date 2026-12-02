@@ -1,0 +1,104 @@
+name: MLM VPN 1.2.52 - Focused account source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mlm-apk-focused-inspect.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlm-apk-focused-inspect
+  cancel-in-progress: false
+
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout SHA-256 repository
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Download original APK and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input
+          gh release download mlm-original-1.2.52 --pattern '*.apk' --dir input
+          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print)
+          test "${#APKS[@]}" -eq 1
+          ACTUAL="$(sha256sum "${APKS[0]}" | cut -d' ' -f1)"
+          EXPECTED="a1e8ab311fab319c93b5699d0a9818e1569a0636e8567c405c90c6069a1013d7"
+          test "$ACTUAL" = "$EXPECTED"
+          echo "APK_PATH=${APKS[0]}" >> "$GITHUB_ENV"
+          echo "$ACTUAL" > original.sha256
+
+      - name: Install APKTool
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq
+          mkdir -p "$RUNNER_TEMP/apktool"
+          URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          test -n "$URL" && test "$URL" != "null"
+          curl -fL "$URL" -o "$RUNNER_TEMP/apktool/apktool.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool/apktool"
+          chmod +x "$RUNNER_TEMP/apktool/apktool"
+          echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/apktool/apktool" --version
+
+      - name: Decode and collect focused app classes
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$APK_PATH" -o decoded
+          mkdir -p focused
+          cp decoded/AndroidManifest.xml focused/
+          mkdir -p focused/res
+          cp -a decoded/res/values* focused/res/ 2>/dev/null || true
+          for dexdir in decoded/smali*; do
+            [ -d "$dexdir/com/mlmvpn/scanner" ] || continue
+            root="$dexdir/com/mlmvpn/scanner"
+            out="focused/$(basename "$dexdir")/com/mlmvpn/scanner"
+            mkdir -p "$out"
+            for f in MlmApp.smali MainActivity.smali MyVpnService.smali; do
+              [ ! -f "$root/$f" ] || cp "$root/$f" "$out/"
+            done
+            for pkg in account gate update; do
+              [ ! -d "$root/$pkg" ] || cp -a "$root/$pkg" "$out/"
+            done
+          done
+          test -n "$(find focused -type f -name '*.smali' -print -quit)"
+          find focused -type f | sort > focused/FILE-LIST.txt
+          {
+            echo "# Focused MLM VPN app source"
+            echo "- Original SHA-256: $(cat original.sha256)"
+            echo "- Smali files: $(find focused -type f -name '*.smali' | wc -l)"
+            echo "- This is the account/gate/update application subset, not the full project."
+          } > focused/REPORT.md
+
+      - name: Upload focused Smali source
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.52-focused-account-smali
+          path: focused/
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14

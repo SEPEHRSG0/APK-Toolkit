@@ -82,43 +82,43 @@ account.write_text(s, encoding="utf-8")
 plans = base / "account/Plans.smali"
 text = plans.read_text(encoding="utf-8")
 text = once(text,
-    "    filled-new-array/range {v1 .. v6}, [Ljava/lang/String;\\n",
-    "    filled-new-array {v1, v2, v3, v4, v6}, [Ljava/lang/String;\\n",
+    "    filled-new-array/range {v1 .. v6}, [Ljava/lang/String;\n",
+    "    filled-new-array {v1, v2, v3, v4, v6}, [Ljava/lang/String;\n",
     "Plans IDS list")
 plans.write_text(text, encoding="utf-8")
 
 def patch_id_of(m):
-    block = ("    .locals 2\\n"
-        "    const/16 v0, 0x4\\n"
-        "    if-ne p1, v0, :idof_check_legendary\\n"
-        "    const-string p1, \\"legendary\\"\\n"
-        "    return-object p1\\n"
-        "    :idof_check_legendary\\n"
-        "    const/16 v0, 0x5\\n"
-        "    if-ne p1, v0, :idof_legacy_list\\n"
-        "    const-string p1, \\"legendary\\"\\n"
-        "    return-object p1\\n"
-        "    :idof_legacy_list\\n")
-    return once(m, "    .locals 2\\n", block, "Plans.idOf locals")
+    block = ("    .locals 2\n"
+        "    const/16 v0, 0x4\n"
+        "    if-ne p1, v0, :idof_check_legendary\n"
+        "    const-string p1, \"legendary\"\n"
+        "    return-object p1\n"
+        "    :idof_check_legendary\n"
+        "    const/16 v0, 0x5\n"
+        "    if-ne p1, v0, :idof_legacy_list\n"
+        "    const-string p1, \"legendary\"\n"
+        "    return-object p1\n"
+        "    :idof_legacy_list\n")
+    return once(m, "    .locals 2\n", block, "Plans.idOf locals")
 method(plans, ".method public final idOf(I)Ljava/lang/String;", patch_id_of, "Plans.idOf")
 
 def patch_tier_of(m):
-    block = ("    .locals 2\\n"
-        "    const-string v0, \\"legendary\\"\\n"
-        "    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\\n"
-        "    move-result v0\\n"
-        "    if-eqz v0, :tierof_check_diamond\\n"
-        "    const/4 p1, 0x5\\n"
-        "    return p1\\n"
-        "    :tierof_check_diamond\\n"
-        "    const-string v0, \\"diamond\\"\\n"
-        "    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\\n"
-        "    move-result v0\\n"
-        "    if-eqz v0, :tierof_legacy_list\\n"
-        "    const/4 p1, 0x4\\n"
-        "    return p1\\n"
-        "    :tierof_legacy_list\\n")
-    return once(m, "    .locals 2\\n", block, "Plans.tierOf locals")
+    block = ("    .locals 2\n"
+        "    const-string v0, \"legendary\"\n"
+        "    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n"
+        "    move-result v0\n"
+        "    if-eqz v0, :tierof_check_diamond\n"
+        "    const/4 p1, 0x5\n"
+        "    return p1\n"
+        "    :tierof_check_diamond\n"
+        "    const-string v0, \"diamond\"\n"
+        "    invoke-virtual {p1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n"
+        "    move-result v0\n"
+        "    if-eqz v0, :tierof_legacy_list\n"
+        "    const/4 p1, 0x4\n"
+        "    return p1\n"
+        "    :tierof_legacy_list\n")
+    return once(m, "    .locals 2\n", block, "Plans.tierOf locals")
 method(plans, ".method public final tierOf(Ljava/lang/String;)I", patch_tier_of, "Plans.tierOf")
 
 ready = ("    .locals 2\n"

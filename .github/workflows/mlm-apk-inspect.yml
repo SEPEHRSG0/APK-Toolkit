@@ -5,7 +5,6 @@ on:
   push:
     paths:
       - "input/*.apk"
-      - ".github/workflows/mlm-apk-inspect.yml"
 
 permissions:
   contents: read
@@ -72,7 +71,6 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p output
-          APK="$(cat "$GITHUB_OUTPUT" 2>/dev/null || true)"
           APK_PATH="${{ steps.apk.outputs.path }}"
           apktool d -f "$APK_PATH" -o output/apktool-project
           test -s output/apktool-project/AndroidManifest.xml

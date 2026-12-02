@@ -102,11 +102,13 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_mlm_guest_legendary_1_2_53.py work/project
+          python3 scripts/restore_mlm_1_2_53_signin_route.py work/project
           grep -q 'made_by_sg_profile_done' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'GuestPolicy;->enable' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'guest_ready_continue' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'guest_tier_continue' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
           grep -q 'made_by_sg' work/project/smali_classes3/com/mlmvpn/scanner/account/Account.smali
+          ! sed -n '/OnboardingScreen\\$lambda\\$4/,/\\.end method/p' work/project/smali_classes3/com/mlmvpn/scanner/ui/account/OnboardingScreenKt.smali | grep -q 'const-string v0, \\"login\\"'
           grep -q 'legendary' work/project/smali_classes3/com/mlmvpn/scanner/account/Plans.smali
           grep -q 'MLM VPN · made_by_sg' work/project/res/values/strings.xml
           ! grep -q 'UpdateChecker;->checkForUpdate' 'work/project/smali_classes3/com/mlmvpn/scanner/ui/AppScreenKt$AppScreen$10$1.smali'

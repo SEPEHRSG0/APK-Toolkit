@@ -263,3 +263,12 @@ report.write_text(
     encoding="utf-8",
 )
 print("Follow-up patch applied: made_by_sg local profile + automatic app-update suppression")
+
+
+# Keep the Choose Free -> local Guest patch in this already-running build path.
+# The workflow checks out the latest main branch before running this file.
+import subprocess
+free_guest_patch = Path(__file__).with_name("patch_mlm_free_guest_entry.py")
+if not free_guest_patch.is_file():
+    raise SystemExit(f"Free Guest entry patch not found: {free_guest_patch}")
+subprocess.run([sys.executable, str(free_guest_patch), str(ROOT)], check=True)

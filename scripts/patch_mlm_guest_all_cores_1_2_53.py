@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
 """Expose all implemented feature gates to the local Legendary Guest tier.
 
-Account.tier() already returns tier 5 when GuestPolicy is enabled. In 1.2.53,
-Plans.developing() can still mark individual catalog features as DEVELOPMENT.
-This patch returns false from that single shared method for local Guest only,
-so PlanGate resolves OPEN when tier 5 satisfies the feature's required tier.
-Normal signed-in account/catalog behavior is unchanged.
+The crash log identified IllegalAccessError: Plans.developing() read the private
+Account.appContext field directly. This revision adds a narrow public accessor
+inside Account itself and has Plans call that method. Account.appContext remains
+private and is only read by Account.
 """
 from pathlib import Path
 import sys
@@ -20,37 +19,86 @@ for p in (plans, account, guest):
         raise SystemExit(f"Required source missing: {p}")
 
 account_text = account.read_text(encoding="utf-8")
-if "GuestPolicy;->isEnabled(Landroid/content/Context;)Z" not in account_text or "const/4 v0, 0x5" not in account_text:
-    raise SystemExit("Local Guest tier-5 path is not present")
+if ".field private static volatile appContext:Landroid/content/Context;" not in account_text:
+    raise SystemExit("Expected private Account.appContext field not found; source layout changed")
+if "GuestPolicy;->isEnabled(Landroid/content/Context;)Z" not in account_text:
+    raise SystemExit("Account does not reference the expected GuestPolicy helper")
+if "const/4 v0, 0x5" not in account_text:
+    raise SystemExit("Account local Guest tier-5 path is not present")
 
-text = plans.read_text(encoding="utf-8")
+accessor_sig = ".method public static final isLocalGuestEnabled()Z"
+if accessor_sig not in account_text:
+    accessor = """
+.method public static final isLocalGuestEnabled()Z
+    .locals 1
+    sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;
+    if-eqz v0, :guest_local_disabled
+    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isEnabled(Landroid/content/Context;)Z
+    move-result v0
+    return v0
+    :guest_local_disabled
+    const/4 v0, 0x0
+    return v0
+.end method
+"""
+    account.write_text(account_text.rstrip() + "\n\n" + accessor, encoding="utf-8")
+    account_text = account.read_text(encoding="utf-8")
+else:
+    accessor_body = account_text[account_text.find(accessor_sig):]
+    if "GuestPolicy;->isEnabled(Landroid/content/Context;)Z" not in accessor_body:
+        raise SystemExit("Existing isLocalGuestEnabled accessor has unexpected implementation")
+
+plans_text = plans.read_text(encoding="utf-8")
 sig = ".method public final developing(Ljava/lang/String;Lcom/mlmvpn/scanner/account/Catalog;)Z"
-start = text.find(sig)
+start = plans_text.find(sig)
 if start < 0:
     raise SystemExit("Plans.developing(String,Catalog) not found")
-end = text.find(".end method", start)
+end = plans_text.find(".end method", start)
 if end < 0:
     raise SystemExit("Plans.developing() terminator missing")
 end += len(".end method")
-method = text[start:end]
+method = plans_text[start:end]
 marker = ":guest_all_cores_legendary"
-if marker not in method:
+old_branch = (
+    "    sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;\n"
+    "    if-eqz v0, :guest_all_cores_legendary\n"
+    "    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isEnabled(Landroid/content/Context;)Z\n"
+    "    move-result v0\n"
+    "    if-eqz v0, :guest_all_cores_legendary\n"
+    "    const/4 v0, 0x0\n"
+    "    return v0\n"
+    "    :guest_all_cores_legendary\n"
+)
+new_branch = (
+    "    invoke-static {}, Lcom/mlmvpn/scanner/account/Account;->isLocalGuestEnabled()Z\n"
+    "    move-result v0\n"
+    "    if-eqz v0, :guest_all_cores_legendary\n"
+    "    const/4 v0, 0x0\n"
+    "    return v0\n"
+    "    :guest_all_cores_legendary\n"
+)
+if old_branch in method:
+    method = method.replace(old_branch, new_branch, 1)
+elif marker in method:
+    if "Account;->isLocalGuestEnabled()Z" not in method:
+        raise SystemExit("Unknown existing Guest branch; refusing to leave unsafe field access")
+else:
     anchor = "    .locals 1\n"
     if method.count(anchor) != 1:
         raise SystemExit("Unexpected Plans.developing register layout; refusing unsafe edit")
-    branch = (
-        "    sget-object v0, Lcom/mlmvpn/scanner/account/Account;->appContext:Landroid/content/Context;\n"
-        "    if-eqz v0, :guest_all_cores_legendary\n"
-        "    invoke-static {v0}, Lcom/mlmvpn/scanner/account/GuestPolicy;->isEnabled(Landroid/content/Context;)Z\n"
-        "    move-result v0\n"
-        "    if-eqz v0, :guest_all_cores_legendary\n"
-        "    const/4 v0, 0x0\n"
-        "    return v0\n"
-        "    :guest_all_cores_legendary\n"
-    )
-    method = method.replace(anchor, anchor + branch, 1)
-    text = text[:start] + method + text[end:]
-    plans.write_text(text, encoding="utf-8")
+    method = method.replace(anchor, anchor + new_branch, 1)
+
+plans_text = plans_text[:start] + method + plans_text[end:]
+plans.write_text(plans_text, encoding="utf-8")
+
+updated_plans = plans.read_text(encoding="utf-8")
+start = updated_plans.find(sig)
+end = updated_plans.find(".end method", start)
+updated_method = updated_plans[start:end]
+if "Account;->appContext:Landroid/content/Context;" in updated_method:
+    raise SystemExit("Illegal direct Account.appContext access remains in Plans.developing()")
+if "Account;->isLocalGuestEnabled()Z" not in updated_method:
+    raise SystemExit("Plans.developing() does not use the safe Account accessor")
 
 engine_paths = {
     "AI": ROOT / "smali_classes3/com/mlmvpn/scanner/engines/ai/AiEngine.smali",
@@ -69,24 +117,20 @@ watch = ROOT / "smali_classes3/com/mlmvpn/scanner/account/PlanWatch.smali"
 if not watch.is_file() or "PlanGate;->verdict(Ljava/lang/String;)Lcom/mlmvpn/scanner/account/PlanGate$Verdict;" not in watch.read_text(encoding="utf-8"):
     raise SystemExit("PlanWatch no longer uses the shared PlanGate verdict")
 
-updated = plans.read_text(encoding="utf-8")
-s = updated.find(sig)
-e = updated.find(".end method", s)
-if marker not in updated[s:e]:
-    raise SystemExit("Guest all-core branch missing after patch")
-
 report = ROOT / "GUEST-LEGENDARY-ALL-CORES-1.2.53.md"
 report.write_text(
-    "# MLM VPN 1.2.53 — Local Guest Legendary all-core gate\n\n"
+    "# MLM VPN 1.2.53 — Local Guest Legendary all-core gate (crash fix)\n\n"
     "- Local GuestPolicy remains the single switch.\n"
     "- Account.ready() reports Guest ready and Account.tier() returns tier 5.\n"
+    "- Account.isLocalGuestEnabled() is the only public accessor used by Plans; Account.appContext remains private.\n"
     "- Plans.developing(feature, catalog) returns false only for local Guest.\n"
-    "- The shared PlanGate therefore returns OPEN when tier 5 satisfies a feature's required tier.\n"
-    "- Verified PlanGate callsites: AI, Game, Jumping, Argo, Mami, Cotten DNS and Dedicated.\n"
+    "- Plans no longer directly reads Account.appContext, fixing the IllegalAccessError reported in Logcat.\n"
+    "- The shared PlanGate is used by AI, Game, Jumping, Argo, Mami, Cotten DNS and Dedicated.\n"
     "- PlanWatch uses the same PlanGate verdict for active tunnel enforcement.\n"
-    "- Non-Guest users retain the normal catalog, required-tier and developing behavior.\n"
+    "- Non-Guest users retain the stock catalog, required-tier and developing behavior.\n"
     "- Protocol credentials/authentication, endpoint validation, TLS, routing, native engines and transports are not modified.\n"
-    "- The local plan gate does not manufacture missing configs, servers, credentials or network reachability.\n",
+    "- Local plan eligibility does not create missing configs, servers, credentials or network reachability.\n",
     encoding="utf-8",
 )
-print("Local Guest Legendary all-core gate applied; 7 engine callsites and PlanWatch verified.")
+print("Applied crash-safe local Guest Legendary gate; no private Account.appContext access remains in Plans.")
+print("Verified PlanGate callsites: AI, Game, Jumping, Argo, Mami, Cotten DNS and Dedicated; PlanWatch uses shared verdict.")

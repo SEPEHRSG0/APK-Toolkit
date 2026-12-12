@@ -119,7 +119,8 @@ func TestS24FECompatibilityPrune(t *testing.T) {
         String soc = Setup.property("ro.soc.model");
         String boardName = board == null ? "" : board.toLowerCase(java.util.Locale.ROOT);
         String socName = soc == null ? "" : soc.toLowerCase(java.util.Locale.ROOT);
-        return hardware.contains("s5e9945") || boardName.contains("s5e9945")
+        return "r12s".equalsIgnoreCase(Build.DEVICE) || hardware.contains("s5e9945")
+                || boardName.contains("s5e9945") || socName.contains("s5e9945")
                 || socName.contains("exynos 2400e");
     }
 

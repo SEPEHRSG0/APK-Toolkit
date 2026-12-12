@@ -59,7 +59,7 @@ def main() -> None:
 \t\t\tif launchdCoreKeepLabels[label] || launchdEagerLabels[label] || (watch && watchKeepLabels[label]) {'''
     replace_once(launchd, old_chronod, new_chronod)
 
-    old_stamp_comment = '''// fwprep job on a root an older fwprep pruned, stamped or not: chronod and the posters come
+    old_stamp_comment = '''// `fwprep job` on a root an older fwprep pruned, stamped or not: chronod and the posters come
 // back, without a firmware install. v7 is the stamp an installed root carries today, the one
 // the eager chronod job has to reach.'''
     new_stamp_comment = '''// fwprep job on a root an older fwprep pruned, stamped or not: chronod and the posters come

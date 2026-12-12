@@ -1,0 +1,270 @@
+name: iDroid S24 FE Compatibility APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "idroid/scripts/apply_s24fe_compat.py"
+      - ".github/workflows/idroid-s24fe-build.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: idroid-s24fe-compat-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      RVG_COMMITTED_METALLIBS: 1
+      IDROID_SOURCE_REPO: gymnasticst/iDroid
+      IDROID_SOURCE_SHA: c9041b32febb9cf0fb795764395dda6fedda1936
+      RELEASE_TAG: idroid-s24fe-compat-v0.5.1
+      GH_TOKEN: \${{ github.token }}
+    steps:
+      - name: Checkout the private build controller
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: toolkit
+          fetch-depth: 1
+
+      - name: Checkout iDroid v0.5 plus the Exynos compatibility work
+        uses: actions/checkout@v7
+        with:
+          repository: gymnasticst/iDroid
+          ref: c9041b32febb9cf0fb795764395dda6fedda1936
+          path: idroid-src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the pinned source and toolchains
+        shell: bash
+        run: |
+          set -euo pipefail
+          ACTUAL="$(git -C idroid-src rev-parse HEAD)"
+          test "$ACTUAL" = "$IDROID_SOURCE_SHA"
+          echo "Source commit: $ACTUAL"
+          echo "ANDROID_NDK=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+          test -d "$ANDROID_HOME/ndk/29.0.14206865"
+          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          xcrun --sdk iphoneos --show-sdk-version
+          rustup --version
+          java -version
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: idroid-src/tools/fwprep/go.mod
+          cache-dependency-path: idroid-src/tools/fwprep/go.sum
+
+      - name: Restore GPU source and Cargo caches
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            idroid-src/work/src/reims-vgpu
+            idroid-src/work/src/metal2vulkan
+          key: idroid-s24fe-gpu-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**') }}
+          restore-keys: idroid-s24fe-gpu-
+
+      - name: Restore the Metal bundle cache
+        id: bundle
+        uses: actions/cache@v6
+        with:
+          path: |
+            idroid-src/build/gpu/bundle/reims-graphics.bundle
+            idroid-src/build/gpu/bundle-watch/reims-graphics.bundle
+          key: idroid-s24fe-bundle-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**', 'idroid-src/gpu/bundle/**', 'idroid-src/gpu/env.sh', 'idroid-src/scripts/build-gpu.sh') }}
+
+      - name: Restore Turnip driver cache
+        id: driver
+        uses: actions/cache@v6
+        with:
+          path: idroid-src/build/gpu/driver
+          key: idroid-s24fe-driver-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/scripts/build-gpu.sh', 'idroid-src/scripts/source-terms.py', 'idroid-src/gpu/host/vulkan_shim.*', 'idroid-src/gpu/env.sh') }}
+
+      - name: Apply S24 FE boot and compositor compatibility patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 toolkit/idroid/scripts/apply_s24fe_compat.py idroid-src
+          git -C idroid-src diff --check
+          git -C idroid-src diff --stat
+          grep -q 'p1-2-v9' idroid-src/tools/fwprep/launchd.go
+          grep -q 'backboardd' idroid-src/app/src/dev/idroid/panel/Gpu.java
+          grep -q 'WorldClockWidget.appex' idroid-src/tools/fwprep/launchd.go
+
+      - name: Test fwprep launchd compatibility changes
+        working-directory: idroid-src/tools/fwprep
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test ./...
+
+      - name: Fetch and patch the pinned GPU source trees
+        working-directory: idroid-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/gpu-sources.sh
+          cd work/src/reims-vgpu
+          rustup toolchain install
+          rustup target add aarch64-linux-android
+
+      - name: Build ikernel
+        working-directory: idroid-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/build.sh
+
+      - name: Build camera, audio, installer and DNS components
+        working-directory: idroid-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          scripts/build-camera.sh
+          scripts/build-audio.sh
+          scripts/build-installer.sh
+          scripts/build-dns.sh
+
+      - name: Build GPU library, Metal bundles and Android host
+        working-directory: idroid-src
+        env:
+          BUNDLE: \${{ steps.bundle.outputs.cache-hit != 'true' && 'bundle' || '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          JOBS="$(sysctl -n hw.ncpu)" scripts/build-gpu.sh lib $BUNDLE host
+
+      - name: Build Turnip and libadrenotools
+        if: steps.driver.outputs.cache-hit != 'true'
+        working-directory: idroid-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install meson bison flex glslang
+          python3 -m pip install --user --break-system-packages mako packaging pyyaml
+          PATH="$(brew --prefix bison)/bin:$(brew --prefix flex)/bin:$PATH" scripts/build-gpu.sh driver
+
+      - name: Restore the persistent S24 FE development signing key
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p idroid-src/build "$RUNNER_TEMP/idroid-signing"
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern "idroid-s24fe-signing-key.zip" \
+              --dir "$RUNNER_TEMP/idroid-signing"
+            unzip -p "$RUNNER_TEMP/idroid-signing/idroid-s24fe-signing-key.zip" debug.keystore \
+              > idroid-src/build/debug.keystore
+            test -s idroid-src/build/debug.keystore
+            echo "Reused the existing S24 FE development signing identity."
+          else
+            keytool -genkeypair \
+              -keystore idroid-src/build/debug.keystore \
+              -storepass android \
+              -keypass android \
+              -alias debug \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=iDroid S24 FE Compatibility Build"
+            (cd idroid-src/build && zip -q "$RUNNER_TEMP/idroid-signing/idroid-s24fe-signing-key.zip" debug.keystore)
+            echo "Created a persistent S24 FE development signing identity."
+          fi
+
+      - name: Build the complete APK
+        working-directory: idroid-src
+        shell: bash
+        run: |
+          set -euo pipefail
+          export VERSION_NAME="0.5-s24fe.\${GITHUB_RUN_NUMBER}"
+          export VERSION_CODE="$((30000 + GITHUB_RUN_NUMBER))"
+          mkdir -p build
+          scripts/build-apk.sh 2>&1 | tee build/apk.log
+          if grep '^build-apk.sh: no' build/apk.log; then
+            echo "The APK is missing one or more required components." >&2
+            exit 1
+          fi
+          test -s build/apk/idroid.apk
+
+      - name: Verify alignment, signature and package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_BUILD_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          APK="idroid-src/build/apk/idroid.apk"
+          "$SDK_BUILD_TOOLS/zipalign" -c -v 4 "$APK"
+          "$SDK_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee idroid-src/build/SIGNATURE-VERIFICATION.txt
+          "$SDK_BUILD_TOOLS/aapt" dump badging "$APK" | tee idroid-src/build/APK-METADATA.txt
+          grep -q "package: name='dev.idroid.panel'" idroid-src/build/APK-METADATA.txt
+          shasum -a 256 "$APK" | tee idroid-src/build/idroid-s24fe.apk.sha256
+
+      - name: Prepare release notes and asset names
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          VERSION="0.5-s24fe.\${GITHUB_RUN_NUMBER}"
+          cp idroid-src/build/apk/idroid.apk "release/iDroid-\${VERSION}-S24FE.apk"
+          cp idroid-src/build/idroid-s24fe.apk.sha256 "release/iDroid-\${VERSION}-S24FE.apk.sha256"
+          cp "$RUNNER_TEMP/idroid-signing/idroid-s24fe-signing-key.zip" release/
+          cat > release/BUILD-REPORT.md <<EOF
+          # iDroid \${VERSION} — Galaxy S24 FE compatibility build
+
+          Source: https://github.com/gymnasticst/iDroid/commit/\${IDROID_SOURCE_SHA}
+
+          ## Device-specific compatibility changes
+          - The four WidgetKit extensions that repeatedly trapped in the supplied SM-S721B log are omitted from the guest AppExtensions registry.
+          - fwprep launchd prune version is bumped so the change is applied to an already-prepared firmware root on its next fwprep job.
+          - chronod is explicitly marked RunAtLoad.
+          - On Samsung s5e9945 / Exynos 2400e, only backboardd is excluded from GPU rendering; other guest apps retain the hardware GPU path.
+          - Turnip selection uses the Exynos-aware KGSL check from the pinned Exynos branch.
+
+          ## Validation
+          - fwprep Go tests, including the S24 FE launchd regression test.
+          - Complete source build and APK packaging.
+          - zipalign and apksigner verification.
+          - The supplied device logs were used to target the fixes.
+          - No live install/boot test on the physical S24 FE is claimed by this CI run.
+
+          ## Known trade-off
+          The four affected widget extensions are temporarily unavailable. The system compositor uses CPU rendering on this SoC to avoid the long Xclipse waits observed in backboardd.
+          EOF
+          shasum -a 256 release/*.apk | tee release/SHA256SUMS.txt
+
+      - name: Publish APK and preserve the new signing identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              release/*.apk \
+              release/*.sha256 \
+              release/SHA256SUMS.txt \
+              release/BUILD-REPORT.md \
+              release/idroid-s24fe-signing-key.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              release/*.apk \
+              release/*.sha256 \
+              release/SHA256SUMS.txt \
+              release/BUILD-REPORT.md \
+              release/idroid-s24fe-signing-key.zip \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "iDroid S24 FE Compatibility 0.5.1" \
+              --notes "Custom iDroid 0.5 compatibility build for Samsung Galaxy S24 FE (Exynos 2400e / Xclipse 940). This is a development build; physical-device verification remains required." \
+              --target "$GITHUB_SHA" \
+              --prerelease
+          fi

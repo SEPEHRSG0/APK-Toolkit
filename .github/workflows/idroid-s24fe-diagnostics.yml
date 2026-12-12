@@ -19,15 +19,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p work output
+          mkdir -p work/logs
           URL="https://github.com/user-attachments/files/36237240/idroid-logs-20261211-191055.zip"
           curl --fail --location --retry 4 --retry-all-errors --connect-timeout 20 "$URL" -o work/s24fe-logs.zip
-          file work/s24fe-logs.zip
-          unzip -t work/s24fe-logs.zip
           unzip -q work/s24fe-logs.zip -d work/logs
-          find work/logs -type f -printf '%p %s bytes\n' | sort | tee output/files.txt
+          echo "Archive downloaded and extracted."
 
-      - name: Extract crash and GPU evidence
+      - name: Print targeted diagnostics
         shell: bash
         run: |
           set -euo pipefail
@@ -35,48 +33,44 @@ jobs:
           from pathlib import Path
           import re
           root = Path("work/logs")
-          out = Path("output/S24FE-DIAGNOSIS.txt")
-          patterns = [
-              r"fatal", r"signal 5", r"abort", r"panic", r"watchdog",
-              r"bootstrap", r"chronoservices", r"CHSIntentReference",
-              r"pipeline refused", r"device lost", r"VK_ERROR",
-              r"gpu-host", r"0x105", r"0x107", r"timeout",
-              r"cameracaptured", r"SpringBoard", r"backboardd",
-              r"did not start", r"crash", r"exception"
-          ]
-          rx = re.compile("|".join(patterns), re.I)
-          sections = []
-          for p in sorted(x for x in root.rglob("*") if x.is_file()):
-              try:
-                  data = p.read_text(errors="replace")
-              except Exception:
+          critical = re.compile(
+              r"FATAL EXCEPTION|AndroidRuntime|ANR in|Process .* died|am_crash|"
+              r"Fatal error|signal [0-9]+|guest breakpoint|trap|abort|panic|"
+              r"bootstrap|CHSIntentReference|chronoservices|"
+              r"pipeline refused|device lost|VK_ERROR|"
+              r"gpu-host: calls:|pipeline .* refused|"
+              r"SurfaceFlinger|InputDispatcher|WindowManager|"
+              r"libgpuhost|SIGSEGV|SIGABRT|lowmemorykiller|tombstone|"
+              r"Process .* has died|crash_dump|not responding",
+              re.I
+          )
+          for name in ("device.txt", "ikernel.log", "logcat.txt", "gpu-host.log", "gpu-probe.log"):
+              p = root / name
+              if not p.exists():
                   continue
-              lines = data.splitlines()
-              hits = [i for i, line in enumerate(lines) if rx.search(line)]
-              sections.append(f"FILE: {p.relative_to(root)} | {len(data)} chars | {len(hits)} matching lines")
-              if hits:
-                  chosen = []
-                  seen = set()
-                  for i in hits:
-                      for j in range(max(0, i-2), min(len(lines), i+3)):
-                          if j not in seen:
-                              chosen.append((j, lines[j]))
-                              seen.add(j)
-                  for i, line in chosen[:240]:
-                      sections.append(f"{i+1}: {line[:1200]}")
-                  if len(chosen) > 240:
-                      sections.append(f"... {len(chosen)-240} additional context lines omitted")
-              sections.append("")
-          out.write_text("\n".join(sections))
-          print(out.read_text()[:24000])
+              lines = p.read_text(errors="replace").splitlines()
+              hits = [i for i, line in enumerate(lines) if critical.search(line)]
+              print(f"\n===== {name}: {len(lines)} lines, {len(hits)} targeted matches =====")
+              if name == "device.txt":
+                  chosen = list(range(len(lines)))
+              elif name == "gpu-host.log":
+                  chosen = hits
+              else:
+                  chosen = hits
+                  if not chosen and name == "logcat.txt":
+                      chosen = list(range(max(0, len(lines)-80), len(lines)))
+              seen = set()
+              emitted = 0
+              for i in chosen:
+                  for j in range(max(0, i-1), min(len(lines), i+2)):
+                      if j in seen:
+                          continue
+                      seen.add(j)
+                      print(f"{j+1}: {lines[j][:1000]}")
+                      emitted += 1
+                      if emitted >= (120 if name == "logcat.txt" else 100):
+                          print("... output capped")
+                          break
+                  if emitted >= (120 if name == "logcat.txt" else 100):
+                      break
           PY
-
-      - name: Upload the diagnosis report
-        uses: actions/upload-artifact@v4
-        with:
-          name: idroid-s24fe-diagnosis
-          path: |
-            output/
-            work/s24fe-logs.zip
-          if-no-files-found: error
-          retention-days: 7

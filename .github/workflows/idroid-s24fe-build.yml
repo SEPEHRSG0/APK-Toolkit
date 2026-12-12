@@ -25,7 +25,7 @@ jobs:
       IDROID_SOURCE_REPO: gymnasticst/iDroid
       IDROID_SOURCE_SHA: c9041b32febb9cf0fb795764395dda6fedda1936
       RELEASE_TAG: idroid-s24fe-compat-v0.5.1
-      GH_TOKEN: \${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Checkout the private build controller
         uses: actions/checkout@v7
@@ -71,7 +71,7 @@ jobs:
             ~/.cargo/git
             idroid-src/work/src/reims-vgpu
             idroid-src/work/src/metal2vulkan
-          key: idroid-s24fe-gpu-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**') }}
+          key: idroid-s24fe-gpu-${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**') }}
           restore-keys: idroid-s24fe-gpu-
 
       - name: Restore the Metal bundle cache
@@ -81,14 +81,14 @@ jobs:
           path: |
             idroid-src/build/gpu/bundle/reims-graphics.bundle
             idroid-src/build/gpu/bundle-watch/reims-graphics.bundle
-          key: idroid-s24fe-bundle-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**', 'idroid-src/gpu/bundle/**', 'idroid-src/gpu/env.sh', 'idroid-src/scripts/build-gpu.sh') }}
+          key: idroid-s24fe-bundle-${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/gpu/patches/**', 'idroid-src/gpu/bundle/**', 'idroid-src/gpu/env.sh', 'idroid-src/scripts/build-gpu.sh') }}
 
       - name: Restore Turnip driver cache
         id: driver
         uses: actions/cache@v6
         with:
           path: idroid-src/build/gpu/driver
-          key: idroid-s24fe-driver-\${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/scripts/build-gpu.sh', 'idroid-src/scripts/source-terms.py', 'idroid-src/gpu/host/vulkan_shim.*', 'idroid-src/gpu/env.sh') }}
+          key: idroid-s24fe-driver-${{ hashFiles('idroid-src/gpu/sources.lock', 'idroid-src/scripts/build-gpu.sh', 'idroid-src/scripts/source-terms.py', 'idroid-src/gpu/host/vulkan_shim.*', 'idroid-src/gpu/env.sh') }}
 
       - name: Apply S24 FE boot and compositor compatibility patch
         shell: bash
@@ -138,7 +138,7 @@ jobs:
       - name: Build GPU library, Metal bundles and Android host
         working-directory: idroid-src
         env:
-          BUNDLE: \${{ steps.bundle.outputs.cache-hit != 'true' && 'bundle' || '' }}
+          BUNDLE: ${{ steps.bundle.outputs.cache-hit != 'true' && 'bundle' || '' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -187,7 +187,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export VERSION_NAME="0.5-s24fe.\${GITHUB_RUN_NUMBER}"
+          export VERSION_NAME="0.5-s24fe.${GITHUB_RUN_NUMBER}"
           export VERSION_CODE="$((30000 + GITHUB_RUN_NUMBER))"
           mkdir -p build
           scripts/build-apk.sh 2>&1 | tee build/apk.log
@@ -214,14 +214,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p release
-          VERSION="0.5-s24fe.\${GITHUB_RUN_NUMBER}"
-          cp idroid-src/build/apk/idroid.apk "release/iDroid-\${VERSION}-S24FE.apk"
-          cp idroid-src/build/idroid-s24fe.apk.sha256 "release/iDroid-\${VERSION}-S24FE.apk.sha256"
+          VERSION="0.5-s24fe.${GITHUB_RUN_NUMBER}"
+          cp idroid-src/build/apk/idroid.apk "release/iDroid-${VERSION}-S24FE.apk"
+          cp idroid-src/build/idroid-s24fe.apk.sha256 "release/iDroid-${VERSION}-S24FE.apk.sha256"
           cp "$RUNNER_TEMP/idroid-signing/idroid-s24fe-signing-key.zip" release/
           cat > release/BUILD-REPORT.md <<EOF
-          # iDroid \${VERSION} — Galaxy S24 FE compatibility build
+          # iDroid ${VERSION} — Galaxy S24 FE compatibility build
 
-          Source: https://github.com/gymnasticst/iDroid/commit/\${IDROID_SOURCE_SHA}
+          Source: https://github.com/gymnasticst/iDroid/commit/${IDROID_SOURCE_SHA}
 
           ## Device-specific compatibility changes
           - The four WidgetKit extensions that repeatedly trapped in the supplied SM-S721B log are omitted from the guest AppExtensions registry.

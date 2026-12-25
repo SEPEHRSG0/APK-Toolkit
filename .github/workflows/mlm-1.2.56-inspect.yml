@@ -25,6 +25,8 @@ jobs:
         with:
           ref: mlm-1.2.56-community-guest
           fetch-depth: 1
+        env:
+          GIT_DEFAULT_HASH: sha256
 
       - name: Set up Java
         uses: actions/setup-java@v4

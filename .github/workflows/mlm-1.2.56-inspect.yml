@@ -1,0 +1,133 @@
+name: MLM VPN 1.2.56 - Decode and inspect
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - mlm-1.2.56-community-guest
+    paths:
+      - ".github/workflows/mlm-1.2.56-inspect.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlm-1.2.56-inspect
+  cancel-in-progress: false
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout isolated 1.2.56 branch
+        uses: actions/checkout@v4
+        with:
+          ref: mlm-1.2.56-community-guest
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Download original 1.2.56 APK and verify fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input output
+          gh release download 1.12.56 --pattern '*.apk' --dir input
+          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print | sort)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one APK, found ${#APKS[@]}" >&2
+            exit 1
+          fi
+          ORIGINAL="${APKS[0]}"
+          ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
+          EXPECTED="4b1688c5efd291fa63f8001b2a33ae922da4eba80d1828cb914cc93abce6abff"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "1.2.56 APK SHA-256 mismatch: $ACTUAL" >&2
+            exit 1
+          fi
+          echo "ORIGINAL_APK=$ORIGINAL" >> "$GITHUB_ENV"
+          sha256sum "$ORIGINAL" | tee output/ORIGINAL-SHA256.txt
+          cp "$ORIGINAL" output/
+
+      - name: Install APKTool
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq unzip zip
+          mkdir -p "$RUNNER_TEMP/apktool"
+          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          test -n "$APKTOOL_URL" && test "$APKTOOL_URL" != "null"
+          curl -fL "$APKTOOL_URL" -o "$RUNNER_TEMP/apktool/apktool.jar"
+          printf '#!/usr/bin/env bash\nexec java -jar "$RUNNER_TEMP/apktool/apktool.jar" "$@"\n' > "$RUNNER_TEMP/apktool/apktool"
+          chmod +x "$RUNNER_TEMP/apktool/apktool"
+          echo "$RUNNER_TEMP/apktool" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/apktool/apktool" --version
+
+      - name: Decode original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$ORIGINAL_APK" -o output/apktool-project
+          test -s output/apktool-project/AndroidManifest.xml
+          find output/apktool-project -type f -name '*.smali' | wc -l > output/SMALI-FILE-COUNT.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > output/ORIGINAL-DEX.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^lib/.+[.]so$' | sort > output/ORIGINAL-NATIVE-LIBRARIES.txt
+          {
+            echo "# MLM VPN 1.2.56 decode report"
+            echo
+            echo "- Original SHA-256: $(awk '{print $1}' output/ORIGINAL-SHA256.txt)"
+            echo "- Smali files: $(cat output/SMALI-FILE-COUNT.txt)"
+            echo "- DEX entries: $(wc -l < output/ORIGINAL-DEX.txt)"
+            echo "- Native library entries: $(wc -l < output/ORIGINAL-NATIVE-LIBRARIES.txt)"
+            echo
+            grep -E 'package=|android:versionCode|android:versionName' output/apktool-project/AndroidManifest.xml | head -20 || true
+          } > output/DECODE-REPORT.md
+
+      - name: Inventory account, plan, gate, onboarding and update callsites
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT=output/apktool-project
+          {
+            echo "# Target symbols in 1.2.56"
+            echo
+            grep -RniE 'class Account|class GuestPolicy|class Plans|class PlanGate|class PlanWatch|class AppGate|isLocalGuestEnabled|GuestPolicy|READY_IN_BUILD|DEFAULT_DEV|developing\(|requiredTier|blocksStart|refusesConnect|legendary|diamond|checkForUpdate' "$ROOT/smali_classes"* 2>/dev/null | head -12000 || true
+          } > output/TARGET-SYMBOLS.txt
+          find "$ROOT" -type f \( -name 'Account.smali' -o -name 'Plans.smali' -o -name 'PlanGate.smali' -o -name 'PlanWatch.smali' -o -name 'AppGate.smali' -o -name 'OnboardingScreenKt.smali' -o -name 'AppScreenKt.smali' \) -print | sort > output/TARGET-FILES.txt
+
+      - name: Package decoded source for review
+        shell: bash
+        run: |
+          set -euo pipefail
+          (cd output && zip -qr -1 1.2.56-DECODED-SOURCE.zip apktool-project)
+
+      - name: Upload decoded 1.2.56 source and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.56-decoded-source
+          path: |
+            output/1.2.56-DECODED-SOURCE.zip
+            output/ORIGINAL-SHA256.txt
+            output/DECODE-REPORT.md
+            output/SMALI-FILE-COUNT.txt
+            output/ORIGINAL-DEX.txt
+            output/ORIGINAL-NATIVE-LIBRARIES.txt
+            output/TARGET-SYMBOLS.txt
+            output/TARGET-FILES.txt
+            output/Mlm.Vpn_V1.2.56.apk
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 30

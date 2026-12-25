@@ -72,7 +72,7 @@ jobs:
           echo "$PWD/tools" >> "$GITHUB_PATH"
           echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           "$PWD/tools/apktool" --version
-          apksigner version
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
 
       - name: Verify signature, inspect package and inventory
         shell: bash

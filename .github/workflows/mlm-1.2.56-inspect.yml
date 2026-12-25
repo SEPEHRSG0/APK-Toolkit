@@ -11,7 +11,7 @@ on:
       - ".github/workflows/mlm-1.2.56-inspect.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: mlm-1.2.56-inspect
@@ -63,7 +63,6 @@ jobs:
           fi
           echo "ORIGINAL_APK=$ORIGINAL" >> "$GITHUB_ENV"
           sha256sum "$ORIGINAL" | tee output/ORIGINAL-SHA256.txt
-          cp "$ORIGINAL" output/
 
       - name: Install APKTool
         shell: bash
@@ -100,38 +99,63 @@ jobs:
             grep -E 'package=|android:versionCode|android:versionName' output/apktool-project/AndroidManifest.xml | head -20 || true
           } > output/DECODE-REPORT.md
 
-      - name: Inventory account, plan, gate, onboarding and update callsites
+      - name: Package relevant sources and audit metadata
         shell: bash
         run: |
           set -euo pipefail
           ROOT=output/apktool-project
+          mkdir -p review/project
+          cp "$ROOT/AndroidManifest.xml" review/project/
+          for d in "$ROOT"/smali_classes*/com/mlmvpn/scanner/account "$ROOT"/smali_classes*/com/mlmvpn/scanner/gate "$ROOT"/smali_classes*/com/mlmvpn/scanner/engines "$ROOT"/smali_classes*/com/mlmvpn/scanner/ui/account "$ROOT"/smali_classes*/com/mlmvpn/scanner/store "$ROOT"/smali_classes*/com/mlmvpn/scanner/update; do
+            if [ -e "$d" ]; then
+              mkdir -p "review/project/$(dirname "${d#"$ROOT"/}")"
+              cp -a "$d" "review/project/$(dirname "${d#"$ROOT"/}")/"
+            fi
+          done
+          for f in "$ROOT"/smali_classes*/com/mlmvpn/scanner/MlmApp.smali "$ROOT"/smali_classes*/com/mlmvpn/scanner/MyVpnService*.smali "$ROOT"/smali_classes*/com/mlmvpn/scanner/ui/AppScreenKt.smali; do
+            [ -e "$f" ] || continue
+            mkdir -p "review/project/$(dirname "${f#"$ROOT"/}")"
+            cp "$f" "review/project/${f#"$ROOT"/}"
+          done
+          find "$ROOT/res" -path '*/values*/strings.xml' -print0 | while IFS= read -r -d '' f; do
+            mkdir -p "review/project/$(dirname "${f#"$ROOT"/}")"
+            cp "$f" "review/project/${f#"$ROOT"/}"
+          done
           {
-            echo "# Target symbols in 1.2.56"
+            cat output/DECODE-REPORT.md
             echo
+            echo "## DEX inventory"
+            cat output/ORIGINAL-DEX.txt
+            echo
+            echo "## Native inventory"
+            cat output/ORIGINAL-NATIVE-LIBRARIES.txt
+            echo
+            echo "## Relevant symbol matches"
             grep -RniE 'class Account|class GuestPolicy|class Plans|class PlanGate|class PlanWatch|class AppGate|isLocalGuestEnabled|GuestPolicy|READY_IN_BUILD|DEFAULT_DEV|developing\(|requiredTier|blocksStart|refusesConnect|legendary|diamond|checkForUpdate' "$ROOT/smali_classes"* 2>/dev/null | head -12000 || true
-          } > output/TARGET-SYMBOLS.txt
-          find "$ROOT" -type f \( -name 'Account.smali' -o -name 'Plans.smali' -o -name 'PlanGate.smali' -o -name 'PlanWatch.smali' -o -name 'AppGate.smali' -o -name 'OnboardingScreenKt.smali' -o -name 'AppScreenKt.smali' \) -print | sort > output/TARGET-FILES.txt
+          } > review/1.2.56-REVIEW-REPORT.md
+          (cd review && zip -qr -9 "MLM-1.2.56-RELEVANT-SOURCE.zip" project 1.2.56-REVIEW-REPORT.md)
+          cp output/ORIGINAL-SHA256.txt review/
+          ls -lh review/MLM-1.2.56-RELEVANT-SOURCE.zip
+          test "$(stat -c '%s' review/MLM-1.2.56-RELEVANT-SOURCE.zip)" -lt 90000000
 
-      - name: Package decoded source for review
+      - name: Store decoded review bundle on isolated branch (artifact quota fallback)
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          (cd output && zip -qr -1 1.2.56-DECODED-SOURCE.zip apktool-project)
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path
+          p = Path("review/MLM-1.2.56-RELEVANT-SOURCE.zip")
+          payload = {
+              "message": "Store decoded 1.2.56 source review bundle",
+              "branch": "mlm-1.2.56-community-guest",
+              "content": base64.b64encode(p.read_bytes()).decode("ascii"),
+          }
+          Path("review/payload.json").write_text(json.dumps(payload), encoding="utf-8")
+          PY
+          DEST="analysis/1.2.56-review-${GITHUB_SHA}.zip"
+          gh api --method PUT "/repos/${GITHUB_REPOSITORY}/contents/$DEST" --input review/payload.json
+          echo "Saved review bundle to $DEST"
 
-      - name: Upload decoded 1.2.56 source and audit
-        uses: actions/upload-artifact@v4
-        with:
-          name: mlm-vpn-1.2.56-decoded-source
-          path: |
-            output/1.2.56-DECODED-SOURCE.zip
-            output/ORIGINAL-SHA256.txt
-            output/DECODE-REPORT.md
-            output/SMALI-FILE-COUNT.txt
-            output/ORIGINAL-DEX.txt
-            output/ORIGINAL-NATIVE-LIBRARIES.txt
-            output/TARGET-SYMBOLS.txt
-            output/TARGET-FILES.txt
-            output/Mlm.Vpn_V1.2.56.apk
-          if-no-files-found: error
-          compression-level: 1
-          retention-days: 30

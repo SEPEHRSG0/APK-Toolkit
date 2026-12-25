@@ -1,0 +1,143 @@
+name: MLM VPN 1.2.56 - Decode and inspect
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/mlm-apk-1.12.56-inspect.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mlm-apk-1.12.56-inspect
+  cancel-in-progress: false
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platform-tools build-tools;35.0.0 platforms;android-35"
+
+      - name: Download original APK and verify fingerprint
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p input output tools
+          gh release download 1.12.56 --repo SEPEHRSG0/APK-Toolkit --pattern '*.apk' --dir input
+          mapfile -t APKS < <(find input -maxdepth 1 -type f -iname '*.apk' -print | sort)
+          if [ "${#APKS[@]}" -ne 1 ]; then
+            echo "Expected exactly one APK in release 1.12.56; found ${#APKS[@]}" >&2
+            exit 1
+          fi
+          ORIGINAL="${APKS[0]}"
+          ACTUAL="$(sha256sum "$ORIGINAL" | awk '{print $1}')"
+          EXPECTED="4b1688c5efd291fa63f8001b2a33ae922da4eba80d1828cb914cc93abce6abff"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Original APK SHA-256 mismatch: $ACTUAL" >&2
+            exit 1
+          fi
+          echo "ORIGINAL_APK=$ORIGINAL" >> "$GITHUB_ENV"
+          echo "$ACTUAL  $ORIGINAL" | tee output/ORIGINAL-SHA256.txt
+          stat -c 'APK size: %s bytes' "$ORIGINAL" | tee output/APK-SIZE.txt
+
+      - name: Install APKTool and JADX
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y jq unzip zip
+          APKTOOL_URL="$(curl -fsSL https://api.github.com/repos/iBotPeaches/Apktool/releases/latest | jq -r '[.assets[] | select(.name | test("^apktool_.*[.]jar$"))][0].browser_download_url')"
+          JADX_URL="$(curl -fsSL https://api.github.com/repos/skylot/jadx/releases/latest | jq -r '[.assets[] | select(.name | test("^jadx-.*[.]zip$"))][0].browser_download_url')"
+          test -n "$APKTOOL_URL" && test "$APKTOOL_URL" != "null"
+          test -n "$JADX_URL" && test "$JADX_URL" != "null"
+          curl -fL "$APKTOOL_URL" -o tools/apktool.jar
+          curl -fL "$JADX_URL" -o tools/jadx.zip
+          unzip -q tools/jadx.zip -d tools/jadx
+          cat > tools/apktool <<'SH'
+          #!/usr/bin/env bash
+          exec java -jar "$(dirname "$0")/apktool.jar" "$@"
+          SH
+          chmod +x tools/apktool
+          echo "$PWD/tools" >> "$GITHUB_PATH"
+          "$PWD/tools/apktool" --version
+          find tools/jadx -type f -name jadx -print -quit | tee output/JADX-LAUNCHER.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" version
+
+      - name: Verify signature and inspect package metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner verify --verbose --print-certs "$ORIGINAL_APK" | tee output/ORIGINAL-SIGNATURE.txt
+          aapt dump badging "$ORIGINAL_APK" | tee output/APK-METADATA.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^classes([0-9]+)?[.]dex$' | sort > output/ORIGINAL-DEX.txt
+          unzip -Z1 "$ORIGINAL_APK" | grep -E '^lib/.+[.]so$' | sort > output/ORIGINAL-NATIVE.txt
+          echo "DEX count: $(wc -l < output/ORIGINAL-DEX.txt)" | tee output/INVENTORY.txt
+          echo "Native library count: $(wc -l < output/ORIGINAL-NATIVE.txt)" | tee -a output/INVENTORY.txt
+
+      - name: Decode original APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apktool d -f "$ORIGINAL_APK" -o output/apktool-project
+          test -s output/apktool-project/AndroidManifest.xml
+          find output/apktool-project -type f -name '*.smali' | wc -l > output/SMALI-COUNT.txt
+          find output/apktool-project -maxdepth 2 -type d | sort > output/APKTOOL-TREE.txt
+
+      - name: Decompile with JADX
+        shell: bash
+        run: |
+          set -euo pipefail
+          JADX_BIN="$(find tools/jadx -type f -name jadx -print -quit)"
+          test -n "$JADX_BIN"
+          chmod +x "$JADX_BIN"
+          "$JADX_BIN" --show-bad-code -d output/jadx-project "$ORIGINAL_APK"
+          test -d output/jadx-project/sources
+
+      - name: Index account, entitlement, gates, updates and engine entry points
+        shell: bash
+        run: |
+          set -euo pipefail
+          SRC="output/jadx-project/sources/com/mlmvpn/scanner"
+          mkdir -p output/target-review
+          grep -RniE 'class Account|class AcctState|class Ent|class Catalog|class PlanGate|class PlanWatch|class Plans|class UpdateChecker|class AppGate|class AppLock|class MlmApp|class MainActivity' "$SRC" > output/target-review/CLASS-INDEX.txt || true
+          grep -RniE 'Guest|Legendary|legendary|diamond|tierOf|tierFor|developing|ready\(|onForeground|onAppStart|checkForUpdate|verify' "$SRC/account" "$SRC/gate" "$SRC/update" > output/target-review/ACCOUNT-PLAN-GATE-STARTUP-REFERENCES.txt || true
+          {
+            echo "# MLM VPN 1.2.56 inspection"
+            echo
+            echo "- Original SHA-256: $(awk '{print $1}' output/ORIGINAL-SHA256.txt)"
+            echo "- APK metadata: $(head -n 1 output/APK-METADATA.txt)"
+            echo "- DEX count: $(wc -l < output/ORIGINAL-DEX.txt)"
+            echo "- Native libraries: $(wc -l < output/ORIGINAL-NATIVE.txt)"
+            echo "- Smali files: $(cat output/SMALI-COUNT.txt)"
+            echo
+            echo "Inspection only. No account, entitlement, security, or protocol behavior has been modified."
+          } > output/INSPECTION-REPORT.md
+
+      - name: Upload decoded source and inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlm-vpn-1.2.56-decoded-inspection
+          path: output/
+          if-no-files-found: error
+          compression-level: 1
+          retention-days: 14

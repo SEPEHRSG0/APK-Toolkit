@@ -81,6 +81,7 @@ jobs:
           SH
           chmod +x tools/apktool
           echo "$PWD/tools" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
           "$PWD/tools/apktool" --version
           find tools/jadx -type f -name jadx -print -quit | tee output/JADX-LAUNCHER.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" version

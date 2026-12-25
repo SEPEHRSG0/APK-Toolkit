@@ -1,0 +1,624 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="36" android:compileSdkVersionCodename="16" package="com.mlmvpn.scanner" platformBuildVersionCode="36" platformBuildVersionName="16">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <uses-permission android:name="android.permission.BIND_VPN_SERVICE" android:required="false"/>
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <uses-permission android:maxSdkVersion="32" android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
+    <uses-feature android:name="android.software.leanback" android:required="false"/>
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE"/>
+    <supports-screens android:anyDensity="true" android:largeScreens="true" android:normalScreens="true" android:resizeable="true" android:smallScreens="true" android:xlargeScreens="true"/>
+    <uses-feature android:glEsVersion="0x20000" android:required="true"/>
+    <uses-feature android:name="android.hardware.telephony" android:required="false"/>
+    <uses-feature android:name="android.hardware.wifi" android:required="false"/>
+    <uses-feature android:name="android.hardware.screen.PORTRAIT" android:required="false"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera2" android:required="false"/>
+    <uses-feature android:name="android.hardware.sensor.proximity" android:required="false"/>
+    <uses-permission android:name="android.permission.READ_CLIPBOARD"/>
+    <uses-permission android:maxSdkVersion="30" android:name="android.permission.BLUETOOTH"/>
+    <uses-permission android:maxSdkVersion="30" android:name="android.permission.BLUETOOTH_ADMIN"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <uses-permission android:name="android.permission.USE_FINGERPRINT"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.INSTALL_SHORTCUT"/>
+    <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
+    <uses-permission android:name="com.android.launcher.permission.UNINSTALL_SHORTCUT"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+    <queries>
+        <package android:name="com.google.android.apps.maps"/>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="ton"/>
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <package android:name="com.google.android.gms.policy_cast_dynamite"/>
+        <intent>
+            <action android:name="com.android.vending.billing.InAppBillingService.BIND"/>
+        </intent>
+        <intent>
+            <action android:name="com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND"/>
+        </intent>
+        <provider android:authorities="androidx.car.app.connection" android:name="androidx.car.app.connection.provider"/>
+    </queries>
+    <permission android:name="com.mlmvpn.scanner.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" android:protectionLevel="signature"/>
+    <uses-permission android:name="com.mlmvpn.scanner.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>
+    <uses-feature android:name="android.hardware.camera.front" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false"/>
+    <uses-feature android:name="android.hardware.screen.landscape" android:required="false"/>
+    <application android:allowBackup="true" android:appComponentFactory="androidx.core.app.CoreComponentFactory" android:banner="@mipmap/ic_launcher" android:dataExtractionRules="@xml/data_extraction_rules" android:extractNativeLibs="true" android:fullBackupContent="@xml/backup_rules" android:icon="@mipmap/ic_launcher" android:label="@string/app_name" android:largeHeap="true" android:name="com.mlmvpn.scanner.MlmApp" android:requestLegacyExternalStorage="true" android:roundIcon="@mipmap/ic_launcher" android:supportsRtl="true" android:theme="@style/Theme.MLMVPNScanner" android:usesCleartextTraffic="true">
+        <activity android:configChanges="locale|keyboardHidden|orientation|uiMode|screenSize|layoutDirection" android:exported="true" android:name="com.mlmvpn.scanner.MainActivity" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <activity android:excludeFromRecents="true" android:exported="true" android:name="com.mlmvpn.scanner.ui.account.PayReturnActivity" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:host="done" android:scheme="mlmpay"/>
+            </intent-filter>
+        </activity>
+        <activity android:configChanges="locale|keyboardHidden|orientation|uiMode|screenSize|layoutDirection" android:exported="false" android:launchMode="singleTask" android:name="com.mlmvpn.scanner.gate.LockActivity"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.MyVpnService" android:permission="android.permission.BIND_VPN_SERVICE">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Carrying the device's traffic through an encrypted tunnel or local proxy."/>
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.engines.fenix.arman.ArmanHostService" android:process=":arman"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.engines.fenix.arman.ArmanVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:process=":arman">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="FENIX encrypted network tunnel"/>
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <activity android:exported="false" android:name="com.mlmvpn.scanner.ui.slipnet.SlipNetActivity" android:process=":slipnet" android:theme="@style/Theme.MLMVPNScanner.SlipNet" android:windowSoftInputMode="adjustResize"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="app.slipnet.service.SlipNetVpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:process=":slipnet">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="SlipNet DNS tunnel"/>
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="app.slipnet.service.ScanService" android:process=":slipnet">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="SlipNet DNS resolver scan"/>
+        </service>
+        <service android:exported="true" android:icon="@drawable/ic_notification" android:label="SlipNet" android:name="app.slipnet.service.QuickSettingsTile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:process=":slipnet">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.TOGGLEABLE_TILE" android:value="true"/>
+        </service>
+        <receiver android:exported="false" android:name="com.mlmvpn.scanner.engines.slipnet.SlipNetWarmReceiver" android:process=":slipnet"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.engines.slipnet.SlipNetProbeService" android:process=":slipnet"/>
+        <receiver android:exported="false" android:name="app.slipnet.service.BootReceiver" android:process=":slipnet">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <service android:exported="false" android:name="org.amnezia.awg.backend.AbstractBackend$VpnService" android:permission="android.permission.BIND_VPN_SERVICE" android:process=":awg">
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.AwgHostService" android:process=":awg"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.AwgProbeService" android:process=":awgprobe"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayProbeService" android:process=":xprobe"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.engines.scout.TunnelProbeService" android:process=":scouttunnel"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayCarrierService" android:process=":xcarrier"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayProtonCarrierService" android:process=":pcarrier"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayAetherExitService" android:process=":aexit"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayAetherRegExitService" android:process=":aregexit"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayMeasureService" android:process=":xmeasure"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayTunnelHostService" android:process=":xtun"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayMaeHostService" android:process=":maeprobe"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayTestHostService" android:process=":xtest"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayOutlineHostService" android:process=":xoutline"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayOutlineProbeService" android:process=":xprobeoutline"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayQuickHostService" android:process=":xquick"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayQuickMeasureService" android:process=":xmeasurequick"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayNpvHostService" android:process=":xnpv"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayNpvProbeService" android:process=":xprobenpv"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayNpvMeasureService" android:process=":xmeasurenpv"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayDedicatedHostService" android:process=":xdedicated"/>
+        <service android:exported="false" android:name="com.mlmvpn.core.warp.XrayDedicatedProbeService" android:process=":xprobededicated"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.engines.scout.PsiphonProbeService" android:process=":psiprobe"/>
+        <activity android:excludeFromRecents="true" android:exported="true" android:label="NPV" android:name="com.mlmvpn.scanner.ui.npv.NpvImportActivity" android:noHistory="true" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="content"/>
+                <data android:scheme="file"/>
+                <data android:mimeType="*/*"/>
+                <data android:host="*"/>
+                <data android:pathPattern=".*\\.npvt"/>
+                <data android:pathPattern=".*\\..*\\.npvt"/>
+                <data android:pathPattern=".*\\.npvs"/>
+                <data android:pathPattern=".*\\..*\\.npvs"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
+        <activity android:excludeFromRecents="true" android:exported="false" android:name="com.mlmvpn.scanner.ui.GerehImportActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.engines.wireguard.WireguardScanService">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Continues the wireguard endpoint scan in the background (legacy)"/>
+        </service>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.engines.scout.ScoutService">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Tests which of the app's connection methods work on the user's network"/>
+        </service>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.core.aether.AetherScanService">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Runs the Aether engine (MASQUE / WireGuard / WARP-in-WARP) for censorship circumvention"/>
+        </service>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.tun.Tun2proxyHostService" android:process=":tun"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.crash.CrashUploadJob" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.report.ReportUploadJob" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.data.studio.central.StudioCentralJob" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.account.TicketPollJobService" android:permission="android.permission.BIND_JOB_SERVICE"/>
+        <service android:exported="true" android:icon="@drawable/ic_vpn" android:label="@string/tile_label_vpn" android:name="com.mlmvpn.scanner.VpnTileService" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service android:exported="true" android:icon="@drawable/ic_vpn" android:label="@string/tile_label_lan" android:name="com.mlmvpn.scanner.lan.LanTileService" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <service android:exported="true" android:icon="@drawable/ic_notification" android:label="@string/gb_tile_label" android:name="com.mlmvpn.scanner.ui.game.GameBoostTileService" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE"/>
+            </intent-filter>
+        </service>
+        <receiver android:exported="false" android:name="com.mlmvpn.scanner.lan.LanNotificationReceiver"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.core.tunnel.TunnelVpnService" android:permission="android.permission.BIND_VPN_SERVICE">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Carrying the device's traffic through an encrypted tunnel."/>
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <receiver android:exported="true" android:name="com.mlmvpn.core.tunnel.BootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="com.mlmvpn.scanner.account.PlanEndReceiver"/>
+        <receiver android:exported="false" android:name="com.mlmvpn.scanner.account.TicketAlarmReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <activity android:excludeFromRecents="true" android:exported="false" android:name="com.mlmvpn.core.tunnel.ShadeCollapseActivity" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.openvpn.OpenVpnService" android:permission="android.permission.BIND_VPN_SERVICE">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Internal OpenVPN encrypted network tunnel"/>
+            <intent-filter>
+                <action android:name="android.net.VpnService"/>
+            </intent-filter>
+        </service>
+        <service android:exported="false" android:name="com.mlmvpn.scanner.engines.windscribe.WsProxyService" android:process=":wsproxy"/>
+        <receiver android:exported="true" android:label="@string/home_masque" android:name="com.mlmvpn.scanner.widget.MasqueWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_masque"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_wireguard" android:name="com.mlmvpn.scanner.widget.WireguardWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_wireguard"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_warp_on_warp" android:name="com.mlmvpn.scanner.widget.WarpOnWarpWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_warp_on_warp"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_warp" android:name="com.mlmvpn.scanner.widget.WarpWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_warp"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_psiphon" android:name="com.mlmvpn.scanner.widget.PsiphonWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_psiphon"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_tor" android:name="com.mlmvpn.scanner.widget.TorWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_tor"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_geph" android:name="com.mlmvpn.scanner.widget.GephWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_geph"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_lantern" android:name="com.mlmvpn.scanner.widget.LanternWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_lantern"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_urnetwork" android:name="com.mlmvpn.scanner.widget.UrnetworkWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_urnetwork"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_direct" android:name="com.mlmvpn.scanner.widget.DirectWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_direct"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_quick" android:name="com.mlmvpn.scanner.widget.QuickWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_quick"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/mae_short" android:name="com.mlmvpn.scanner.widget.MaeWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_mae"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/flux_title_short" android:name="com.mlmvpn.scanner.widget.FluxWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_flux"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/fenix_title" android:name="com.mlmvpn.scanner.widget.FenixWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_fenix"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/amz_title" android:name="com.mlmvpn.scanner.widget.AmneziaWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_amnezia"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/proton_title" android:name="com.mlmvpn.scanner.widget.ProtonWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_proton"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/windscribe_title" android:name="com.mlmvpn.scanner.widget.WindscribeWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_windscribe"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/outline_title" android:name="com.mlmvpn.scanner.widget.OutlineWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_outline"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_npv" android:name="com.mlmvpn.scanner.widget.NpvWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_npv"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/argo_title" android:name="com.mlmvpn.scanner.widget.ArgoWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_argo"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/mami_title" android:name="com.mlmvpn.scanner.widget.MamiWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_mami"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/slipnet_title" android:name="com.mlmvpn.scanner.widget.SlipNetWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_slipnet"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/cottendns_title" android:name="com.mlmvpn.scanner.widget.CottenDnsWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_cottendns"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/feat_lightdns" android:name="com.mlmvpn.scanner.widget.LightDnsWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_lightdns"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/feat_dedicated" android:name="com.mlmvpn.scanner.widget.DedicatedWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_dedicated"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/feat_ai" android:name="com.mlmvpn.scanner.widget.AiWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_ai"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/nav_cloud" android:name="com.mlmvpn.scanner.widget.CloudWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_cloud"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_jumping" android:name="com.mlmvpn.scanner.widget.JumpingWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_jumping"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_github" android:name="com.mlmvpn.scanner.widget.GithubWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_github"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_gateway" android:name="com.mlmvpn.scanner.widget.VpnGateWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_vpngate"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_openvpn" android:name="com.mlmvpn.scanner.widget.OpenVpnWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_openvpn"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_v2ray" android:name="com.mlmvpn.scanner.widget.V2rayWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_nodes"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_iran" android:name="com.mlmvpn.scanner.widget.IranWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_iran"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_fronting" android:name="com.mlmvpn.scanner.widget.FrontingWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_fronting"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_antisanction" android:name="com.mlmvpn.scanner.widget.AntiSanctionWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_antisanction"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_emergency_2" android:name="com.mlmvpn.scanner.widget.EmergencyGstWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_emergency_2"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_emergency_3" android:name="com.mlmvpn.scanner.widget.EmergencySniWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_method_emergency_3"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/home_mlmchat" android:name="com.mlmvpn.scanner.widget.GerehWidget">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gereh"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/widget_studio_small" android:name="com.mlmvpn.scanner.widget.studio.StudioWidgetSmall">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_studio_small"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/widget_studio_medium" android:name="com.mlmvpn.scanner.widget.studio.StudioWidgetMedium">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_studio_medium"/>
+        </receiver>
+        <receiver android:exported="true" android:label="@string/widget_studio_large" android:name="com.mlmvpn.scanner.widget.studio.StudioWidgetLarge">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_studio_large"/>
+        </receiver>
+        <receiver android:exported="false" android:name="com.mlmvpn.scanner.widget.studio.StudioPinReceiver"/>
+        <activity android:excludeFromRecents="true" android:exported="true" android:name="com.mlmvpn.scanner.widget.studio.StudioConfigureActivity" android:taskAffinity="" android:theme="@style/Theme.MLMVPNScanner">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE"/>
+            </intent-filter>
+        </activity>
+        <activity android:excludeFromRecents="true" android:exported="false" android:name="com.mlmvpn.scanner.widget.WidgetActionActivity" android:taskAffinity="" android:theme="@style/Theme.Widget.Trampoline"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="com.mlmvpn.scanner.widget.WidgetConnectService">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Keeps a connect started from a home-screen widget alive until the chosen VPN method is up"/>
+        </service>
+        <provider android:authorities="com.mlmvpn.scanner.connection-invite" android:exported="false" android:name="com.mlmvpn.scanner.account.InviteProvider"/>
+        <provider android:authorities="com.mlmvpn.scanner.fileprovider" android:exported="false" android:grantUriPermissions="true" android:name="androidx.core.content.FileProvider">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/>
+        </provider>
+        <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:exported="false" android:hardwareAccelerated="true" android:launchMode="singleTask" android:name="org.telegram.ui.LaunchActivity" android:process=":chat" android:supportsPictureInPicture="true" android:theme="@style/Theme.TMessages.Start" android:windowSoftInputMode="adjustResize">
+            <meta-data android:name="android.service.chooser.chooser_target_service" android:value="androidx.sharetarget.ChooserTargetServiceCompat"/>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts"/>
+            <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="subject_segment"/>
+        </activity>
+        <activity android:allowEmbedded="true" android:configChanges="keyboard|keyboardHidden|orientation|uiMode|screenSize" android:documentLaunchMode="always" android:hardwareAccelerated="true" android:name="org.telegram.ui.BubbleActivity" android:process=":chat" android:resizeableActivity="true" android:windowSoftInputMode="adjustResize"/>
+        <activity android:configChanges="keyboard|keyboardHidden|orientation|uiMode|screenSize" android:exported="true" android:name="org.telegram.messenger.OpenChatReceiver" android:process=":chat"/>
+        <activity android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|uiMode|screenSize|smallestScreenSize" android:excludeFromRecents="true" android:launchMode="singleTask" android:name="org.telegram.ui.PopupNotificationActivity" android:process=":chat" android:resizeableActivity="false" android:taskAffinity="" android:theme="@style/Theme.TMessages.PopupNotification" android:windowSoftInputMode="stateHidden|adjustResize"/>
+        <receiver android:exported="false" android:name="org.telegram.messenger.AutoMessageHeardReceiver" android:process=":chat">
+            <intent-filter>
+                <action android:name="org.telegram.messenger.ACTION_MESSAGE_HEARD"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="org.telegram.messenger.CopyCodeReceiver" android:process=":chat">
+            <intent-filter>
+                <action android:name="org.telegram.messenger.ACTION_COPY_CODE"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:exported="false" android:name="org.telegram.messenger.NotificationsDisabledReceiver" android:process=":chat">
+            <intent-filter>
+                <action android:name="android.app.action.NOTIFICATION_CHANNEL_BLOCK_STATE_CHANGED"/>
+            </intent-filter>
+        </receiver>
+        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.telegram.messenger.KeepAliveJob" android:permission="android.permission.BIND_JOB_SERVICE" android:process=":chat"/>
+        <service android:enabled="true" android:exported="true" android:foregroundServiceType="mediaPlayback" android:name="org.telegram.messenger.BringAppForegroundService" android:process=":chat"/>
+        <service android:enabled="true" android:exported="true" android:foregroundServiceType="dataSync" android:name="org.telegram.messenger.NotificationsService" android:process=":chat"/>
+        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.telegram.messenger.NotificationRepeat" android:process=":chat"/>
+        <service android:enabled="true" android:exported="true" android:foregroundServiceType="dataSync" android:name="org.telegram.messenger.VideoEncodingService" android:process=":chat"/>
+        <service android:enabled="true" android:exported="true" android:foregroundServiceType="dataSync|location" android:name="org.telegram.messenger.LocationSharingService" android:process=":chat"/>
+        <service android:enabled="true" android:exported="true" android:foregroundServiceType="mediaPlayback" android:name="org.telegram.messenger.MusicPlayerService" android:process=":chat"/>
+        <receiver android:exported="false" android:name="org.telegram.messenger.MusicPlayerReceiver" android:process=":chat">
+            <intent-filter>
+                <action android:name="org.telegram.android.musicplayer.close"/>
+                <action android:name="org.telegram.android.musicplayer.pause"/>
+                <action android:name="org.telegram.android.musicplayer.next"/>
+                <action android:name="org.telegram.android.musicplayer.play"/>
+                <action android:name="org.telegram.android.musicplayer.previous"/>
+                <action android:name="android.intent.action.MEDIA_BUTTON"/>
+                <action android:name="android.media.AUDIO_BECOMING_NOISY"/>
+            </intent-filter>
+        </receiver>
+        <receiver android:enabled="true" android:name="org.telegram.messenger.StopLiveLocationReceiver" android:process=":chat"/>
+        <receiver android:enabled="true" android:name="org.telegram.messenger.PopupReplyReceiver" android:process=":chat"/>
+        <receiver android:enabled="true" android:exported="false" android:name="org.telegram.messenger.NotificationCallbackReceiver" android:process=":chat"/>
+        <receiver android:enabled="true" android:name="org.telegram.messenger.ShareBroadcastReceiver" android:process=":chat"/>
+        <receiver android:enabled="true" android:name="org.telegram.messenger.CustomTabsCopyReceiver" android:process=":chat"/>
+        <receiver android:exported="false" android:name="org.telegram.messenger.NotificationDismissReceiver" android:process=":chat"/>
+        <receiver android:exported="false" android:name="org.telegram.messenger.ShortcutResultReceiver" android:process=":chat"/>
+        <provider android:authorities="com.mlmvpn.scanner.provider" android:exported="false" android:grantUriPermissions="true" android:name="org.mlmvpn.chat.bridge.ChatFileProvider" android:process=":chat">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/provider_paths"/>
+        </provider>
+        <provider android:authorities="com.mlmvpn.scanner.notification_image_provider" android:exported="false" android:grantUriPermissions="true" android:name="org.telegram.messenger.NotificationImageProvider" android:process=":chat"/>
+        <service android:exported="false" android:foregroundServiceType="dataSync" android:name="org.telegram.messenger.FilesMigrationService" android:process=":chat"/>
+        <uses-library android:name="com.sec.android.app.multiwindow" android:required="false"/>
+        <meta-data android:name="com.sec.android.support.multiwindow" android:value="true"/>
+        <meta-data android:name="com.sec.android.multiwindow.DEFAULT_SIZE_W" android:value="632dp"/>
+        <meta-data android:name="com.sec.android.multiwindow.DEFAULT_SIZE_H" android:value="598dp"/>
+        <meta-data android:name="com.sec.android.multiwindow.MINIMUM_SIZE_W" android:value="632dp"/>
+        <meta-data android:name="com.sec.android.multiwindow.MINIMUM_SIZE_H" android:value="598dp"/>
+        <meta-data android:name="com.google.android.gms.wallet.api.enabled" android:value="true"/>
+        <meta-data android:name="com.google.android.gms.vision.DEPENDENCIES" android:value="face,barcode"/>
+        <meta-data android:name="android.max_aspect" android:value="2.5"/>
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="org.telegram.messenger.chromecast.ChromecastOptionsProvider"/>
+        <service android:exported="false" android:foregroundServiceType="specialUse" android:name="org.mlmvpn.chat.bridge.GerehService" android:process=":chat">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Serverless phone-to-phone messaging: keeps this phone reachable for incoming messages, as there is no push server"/>
+        </service>
+        <receiver android:exported="true" android:name="org.mlmvpn.chat.bridge.GerehBootReceiver" android:process=":chat">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <service android:enabled="true" android:exported="false" android:name="androidx.credentials.playservices.CredentialProviderMetadataHolder">
+            <meta-data android:name="androidx.credentials.CREDENTIAL_PROVIDER_KEY" android:value="androidx.credentials.playservices.CredentialProviderPlayServicesImpl"/>
+        </service>
+        <activity android:configChanges="keyboardHidden|orientation|screenLayout|screenSize" android:enabled="true" android:exported="false" android:fitsSystemWindows="true" android:name="androidx.credentials.playservices.controllers.identityauth.HiddenActivity" android:theme="@style/Theme.Hidden"/>
+        <activity android:configChanges="keyboardHidden|orientation|screenLayout|screenSize" android:enabled="true" android:exported="false" android:fitsSystemWindows="true" android:name="androidx.credentials.playservices.controllers.identitycredentials.IdentityCredentialApiHiddenActivity" android:theme="@style/Theme.Hidden"/>
+        <activity android:excludeFromRecents="true" android:exported="false" android:name="com.google.android.gms.auth.api.signin.internal.SignInHubActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <service android:exported="true" android:name="com.google.android.gms.auth.api.signin.RevocationBoundService" android:permission="com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION" android:visibleToInstantApps="true"/>
+        <receiver android:exported="false" android:name="com.google.android.gms.cast.framework.media.MediaIntentReceiver"/>
+        <service android:exported="false" android:name="com.google.android.gms.cast.framework.ReconnectionService"/>
+        <uses-library android:name="org.apache.http.legacy" android:required="false"/>
+        <meta-data android:name="com.google.android.play.billingclient.version" android:value="8.0.0"/>
+        <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize" android:exported="false" android:name="com.android.billingclient.api.ProxyBillingActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:configChanges="keyboard|keyboardHidden|orientation|screenLayout|screenSize" android:exported="false" android:name="com.android.billingclient.api.ProxyBillingActivityV2" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <activity android:exported="false" android:name="com.google.android.gms.common.api.GoogleApiActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <service android:directBootAware="true" android:exported="false" android:name="com.google.firebase.messaging.FirebaseMessagingService">
+            <intent-filter android:priority="-500">
+                <action android:name="com.google.firebase.MESSAGING_EVENT"/>
+            </intent-filter>
+        </service>
+        <service android:enabled="false" android:exported="false" android:name="androidx.car.app.CarAppMetadataHolderService" android:process="">
+            <meta-data android:name="androidx.car.app.CarAppMetadataHolderService.CAR_HARDWARE_MANAGER" android:value="androidx.car.app.hardware.ProjectedCarHardwareManager"/>
+        </service>
+        <activity android:exported="false" android:name="androidx.car.app.CarAppPermissionActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <receiver android:exported="false" android:name="androidx.car.app.notification.CarAppNotificationBroadcastReceiver"/>
+        <service android:exported="true" android:name="androidx.sharetarget.ChooserTargetServiceCompat" android:permission="android.permission.BIND_CHOOSER_TARGET_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.chooser.ChooserTargetService"/>
+            </intent-filter>
+        </service>
+        <uses-library android:name="androidx.window.extensions" android:required="false"/>
+        <uses-library android:name="androidx.window.sidecar" android:required="false"/>
+        <provider android:authorities="com.mlmvpn.scanner.androidx-startup" android:exported="false" android:name="androidx.startup.InitializationProvider">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="androidx.lifecycle.ProcessLifecycleInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="okhttp3.internal.platform.PlatformInitializer" android:value="androidx.startup"/>
+            <meta-data android:name="androidx.profileinstaller.ProfileInstallerInitializer" android:value="androidx.startup"/>
+        </provider>
+        <meta-data android:name="com.google.android.gms.version" android:value="@integer/google_play_services_version"/>
+        <receiver android:directBootAware="false" android:enabled="true" android:exported="true" android:name="androidx.profileinstaller.ProfileInstallReceiver" android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.INSTALL_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SKIP_FILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.SAVE_PROFILE"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="androidx.profileinstaller.action.BENCHMARK_OPERATION"/>
+            </intent-filter>
+        </receiver>
+        <activity android:clearTaskOnLaunch="true" android:name="com.journeyapps.barcodescanner.CaptureActivity" android:screenOrientation="sensorLandscape" android:stateNotNeeded="true" android:theme="@style/zxing_CaptureTheme" android:windowSoftInputMode="stateAlwaysHidden"/>
+        <activity android:exported="false" android:name="com.google.android.play.core.common.PlayCoreDialogWrapperActivity" android:stateNotNeeded="true" android:theme="@style/Theme.PlayCore.Transparent"/>
+    </application>
+</manifest>

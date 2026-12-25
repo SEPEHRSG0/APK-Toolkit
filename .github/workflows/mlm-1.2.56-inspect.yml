@@ -2,6 +2,8 @@ name: MLM VPN 1.2.56 - Decode and inspect
 
 on:
   workflow_dispatch:
+  issues:
+    types: [opened]
   push:
     branches:
       - mlm-1.2.56-community-guest

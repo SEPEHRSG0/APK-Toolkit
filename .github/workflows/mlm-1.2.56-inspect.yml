@@ -159,3 +159,81 @@ jobs:
           gh api --method PUT "/repos/${GITHUB_REPOSITORY}/contents/$DEST" --input review/payload.json
           echo "Saved review bundle to $DEST"
 
+      - name: Commit targeted Smali text files for source review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64, json, os, subprocess, tempfile
+          from pathlib import Path
+
+          root = Path("output/apktool-project")
+          names = {
+              "Account.smali", "Plans.smali", "PlanGate.smali", "PlanWatch.smali",
+              "GuestPolicy.smali", "Ent.smali", "Me.smali", "Me$Companion.smali",
+              "AcctState.smali", "AppGate.smali", "AppLock.smali", "ApkTrust.smali",
+              "MlmApp.smali", "CrashReporter.smali", "AppScreenKt.smali",
+              "OnboardingScreenKt.smali", "StoreManager$checkAll$1.smali",
+              "MyVpnService$onCreate$2$1.smali"
+          }
+          chosen = set()
+          for p in root.glob("smali_classes*/**/*.smali"):
+              if p.name in names:
+                  chosen.add(p)
+              elif "engines" in p.parts:
+                  try:
+                      t = p.read_text(encoding="utf-8", errors="ignore")
+                  except Exception:
+                      continue
+                  if "PlanGate;->" in t or "Plans;->" in t or "Account;->tier()I" in t:
+                      chosen.add(p)
+          for p in root.glob("smali_classes*/**/OnboardingScreenKt*.smali"):
+              chosen.add(p)
+          for p in root.glob("smali_classes*/**/AppScreenKt*.smali"):
+              chosen.add(p)
+          for p in root.glob("smali_classes*/**/StoreManager*.smali"):
+              try:
+                  if "UpdateChecker;->" in p.read_text(encoding="utf-8", errors="ignore"):
+                      chosen.add(p)
+              except Exception:
+                  pass
+          for p in root.glob("smali_classes*/**/MyVpnService*.smali"):
+              try:
+                  if "UpdateChecker;->" in p.read_text(encoding="utf-8", errors="ignore"):
+                      chosen.add(p)
+              except Exception:
+                  pass
+
+          # Include relevant resources and the manifest.
+          ancillary = [root / "AndroidManifest.xml"]
+          ancillary += list((root / "res").glob("values*/strings.xml"))
+          files = sorted([p for p in chosen if p.is_file()] + [p for p in ancillary if p.is_file()])
+          if not files:
+              raise SystemExit("No target source files selected")
+          prefix = f"analysis/1.2.56-smali/{os.environ['GITHUB_SHA'][:12]}"
+          repo = os.environ["GITHUB_REPOSITORY"]
+          branch = "mlm-1.2.56-community-guest"
+          print(f"Committing {len(files)} targeted source files")
+          for p in files:
+              rel = p.relative_to(root).as_posix()
+              payload = {
+                  "message": "Add targeted 1.2.56 Smali for review",
+                  "branch": branch,
+                  "content": base64.b64encode(p.read_bytes()).decode("ascii")
+              }
+              with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".json", delete=False) as f:
+                  json.dump(payload, f)
+                  tmp = f.name
+              try:
+                  subprocess.run(
+                      ["gh", "api", "--silent", "--method", "PUT",
+                       f"/repos/{repo}/contents/{prefix}/{rel}", "--input", tmp],
+                      check=True
+                  )
+              finally:
+                  Path(tmp).unlink(missing_ok=True)
+          print(f"Source files committed under {prefix}")
+          PY
+
